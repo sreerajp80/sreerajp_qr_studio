@@ -76,6 +76,10 @@ String appMessageText(AppLocalizations l10n, AppMessage message) {
       return l10n.labelPatternDataUri;
     case AppMessageKey.patternManySubdomains:
       return l10n.labelPatternManySubdomains;
+    case AppMessageKey.patternUserInfo:
+      return l10n.labelPatternUserInfo;
+    case AppMessageKey.patternUnusualPort:
+      return l10n.labelPatternUnusualPort;
     case AppMessageKey.patternUnavailable:
       return l10n.bodyPatternUnavailable;
 
@@ -106,6 +110,10 @@ String appMessageText(AppLocalizations l10n, AppMessage message) {
       return l10n.bodyHomographNone;
     case AppMessageKey.homographUnavailable:
       return l10n.bodyHomographUnavailable;
+    case AppMessageKey.homographPunycode:
+      return l10n.bodyHomographPunycode(args['host'] ?? '');
+    case AppMessageKey.homographPunycodeInvalid:
+      return l10n.bodyHomographPunycodeInvalid;
 
     // Google Safe Browsing
     case AppMessageKey.maliciousSkippedNoKey:

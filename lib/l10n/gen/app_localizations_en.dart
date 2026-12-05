@@ -922,9 +922,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get bodySafetyNoIssues => 'No issues detected';
-
-  @override
   String get helpSafetyTrustSource =>
       'Only open this URL if you trust the source';
 
@@ -1797,6 +1794,28 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get labelPatternManySubdomains => 'Multiple Subdomains';
+
+  @override
+  String get labelPatternUserInfo => '@ hides real site';
+
+  @override
+  String get labelPatternUnusualPort => 'Unusual port';
+
+  @override
+  String bodyHomographPunycode(String host) {
+    return 'Hidden lookalike letters. This address really reads: $host';
+  }
+
+  @override
+  String get bodyHomographPunycodeInvalid =>
+      'This web address is encoded in a way that can\'t be read';
+
+  @override
+  String get titleSafetyCheckDetails => 'Check details';
+
+  @override
+  String get bodyResultBrokenLink =>
+      'This link is broken and can\'t be checked or opened.';
 
   @override
   String get bodyShortenerPossibleShortDomain =>
@@ -2860,7 +2879,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get bodyOnboardingSlide1Bullet1 => 'Protocol & Homograph Shield';
 
   @override
-  String get bodyOnboardingSlide1Bullet2 => 'TLD Entropy & Port Trap Analysis';
+  String get bodyOnboardingSlide1Bullet2 => 'Lookalike, @ and port checks';
 
   @override
   String get bodyOnboardingSlide1Bullet3 => 'Private Probing & Safe Browsing';

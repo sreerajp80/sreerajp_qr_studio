@@ -37,6 +37,11 @@ class ScanProvider extends ChangeNotifier {
   ParsedPayload? _parsedPayload;
   bool _scannedWithCamera = false;
   DomSandboxResult? _domSandboxResult;
+  bool _isBrokenLink = false;
+
+  /// Goes up on every new or cleared scan. A safety check that finishes
+  /// after this changed belongs to an older scan, so its result is dropped.
+  int _scanGeneration = 0;
 
   final UrlSafetyService _urlSafetyService;
   final StegoQrService _stegoQrService;
@@ -68,6 +73,10 @@ class ScanProvider extends ChangeNotifier {
   String? get scanResult => _scanResult;
   CodeContentType? get scanType => _scanType;
   bool get isUrl => _isUrl;
+
+  /// The text starts like a web link (`http://` / `https://`) but is not a
+  /// valid one, so it cannot be checked or opened.
+  bool get isBrokenLink => _isBrokenLink;
   bool get isSafeUrl => _isSafeUrl;
   bool get isLoading => _isLoading;
   bool get isVibrationEnabled => _isVibrationEnabled;
@@ -183,9 +192,14 @@ class ScanProvider extends ChangeNotifier {
     CodeContentType type, {
     bool fromCamera = false,
   }) {
+    _scanGeneration++;
     _scanResult = result;
     _scanType = type;
     _scannedWithCamera = fromCamera;
+    _safetyChecks = [];
+    _domSandboxResult = null;
+    _isSafeUrl = true;
+    _isLoading = false;
 
     // 1. Detect universal encrypted container (AirQR, StegoQR, JSON container, PGP)
     _encryptedPayloadData = _encryptedPayloadService.detectEncryptedPayload(
@@ -207,6 +221,7 @@ class ScanProvider extends ChangeNotifier {
       _parsedPayload = _payloadParserService.parse(result);
       _isUrl = _checkIfUrl(result);
     }
+    _isBrokenLink = !_isUrl && _looksLikeWebLink(result);
 
     notifyListeners();
   }
@@ -216,32 +231,57 @@ class ScanProvider extends ChangeNotifier {
       r'^https?://[\w\-]+(\.[\w\-]+)+[/#?]?.*$',
       caseSensitive: false,
     );
-    return urlRegex.hasMatch(text);
+    if (urlRegex.hasMatch(text)) return true;
+    // Also catch links the simple pattern misses but a browser still opens:
+    // non-ASCII hosts (`https://аpple.com`) and the `user@host` trick
+    // (`https://bank@evil.example`). These are exactly the ones the safety
+    // checks must see.
+    final trimmed = text.trim();
+    if (!_looksLikeWebLink(trimmed) || RegExp(r'\s').hasMatch(trimmed)) {
+      return false;
+    }
+    final uri = Uri.tryParse(trimmed);
+    return uri != null && uri.host.isNotEmpty;
   }
+
+  static bool _looksLikeWebLink(String text) =>
+      RegExp(r'^\s*https?://', caseSensitive: false).hasMatch(text);
 
   Future<void> checkUrlSafety(String url) async {
     if (!_isUrl) return;
 
+    final generation = _scanGeneration;
     _isLoading = true;
     _safetyChecks = [];
-    _activeProbingEnabled = await _urlSafetyService.isActiveProbingEnabled();
+    _domSandboxResult = null;
+    final activeProbing = await _urlSafetyService.isActiveProbingEnabled();
+    if (generation != _scanGeneration) return;
+    _activeProbingEnabled = activeProbing;
     notifyListeners();
 
     try {
-      _safetyChecks = await _urlSafetyService.runAllChecks(url);
-      _domSandboxResult = await _domSandboxService.analyzeAndRender(
+      final checks = await _urlSafetyService.runAllChecks(url);
+      if (generation != _scanGeneration) return;
+      final sandbox = await _domSandboxService.analyzeAndRender(
         url,
-        activeProbing: _activeProbingEnabled,
+        activeProbing: activeProbing,
       );
+      if (generation != _scanGeneration) return;
 
-      final failedChecks = _safetyChecks.where((check) => !check.passed).length;
-      _isSafeUrl = failedChecks == 0 && (_domSandboxResult?.isSafe ?? true);
+      _safetyChecks = checks;
+      _domSandboxResult = sandbox;
+      final failedChecks = checks.where((check) => !check.passed).length;
+      _isSafeUrl = failedChecks == 0 && sandbox.isSafe;
     } catch (e, st) {
+      if (generation != _scanGeneration) return;
       _isSafeUrl = false;
       AppLogger.error('Error checking URL safety', error: e, stackTrace: st);
     } finally {
-      _isLoading = false;
-      notifyListeners();
+      // A newer scan owns the loading flag; leave it alone.
+      if (generation == _scanGeneration) {
+        _isLoading = false;
+        notifyListeners();
+      }
     }
   }
 
@@ -362,6 +402,7 @@ class ScanProvider extends ChangeNotifier {
   }
 
   void clearScan() {
+    _scanGeneration++;
     _scanResult = null;
     _scanType = null;
     _isUrl = false;
@@ -373,6 +414,7 @@ class ScanProvider extends ChangeNotifier {
     _parsedPayload = null;
     _scannedWithCamera = false;
     _domSandboxResult = null;
+    _isBrokenLink = false;
     notifyListeners();
   }
 }

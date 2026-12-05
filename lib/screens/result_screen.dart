@@ -3,12 +3,14 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:sreerajp_qr_studio/core/logging/app_logger.dart';
 import 'package:sreerajp_qr_studio/models/encrypted_payload_data.dart';
 import 'package:sreerajp_qr_studio/models/safety_check_result.dart';
 import 'package:sreerajp_qr_studio/l10n/app_message_text.dart';
 import 'package:sreerajp_qr_studio/l10n/gen/app_localizations.dart';
 import 'package:sreerajp_qr_studio/models/parsed_payload.dart';
 import 'package:sreerajp_qr_studio/providers/scan_provider.dart';
+import 'package:sreerajp_qr_studio/services/secret_masker.dart';
 import 'package:sreerajp_qr_studio/screens/widgets/wifi_action_card.dart';
 import 'package:sreerajp_qr_studio/screens/widgets/contact_action_card.dart';
 import 'package:sreerajp_qr_studio/screens/widgets/geo_action_card.dart';
@@ -93,13 +95,20 @@ class _ResultScreenState extends State<ResultScreen> {
               const SizedBox(height: 16),
 
               // Content display (Decoy or plain text)
+              // Secrets stay hidden here; copy and share use the real text.
               _buildContentCard(
-                displayedContent,
+                SecretMasker.maskForDisplay(displayedContent),
                 title: isStego
                     ? l10n.labelResultDecoyContent
                     : l10n.labelResultContent,
               ),
               const SizedBox(height: 16),
+
+              // Looks like a link but is not a valid one: say so plainly.
+              if (scanProvider.isBrokenLink) ...[
+                _buildBrokenLinkCard(),
+                const SizedBox(height: 16),
+              ],
 
               // Short safety verdict, close to the actions
               if (isUrl) ...[
@@ -140,6 +149,29 @@ class _ResultScreenState extends State<ResultScreen> {
                 ),
             ],
           ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBrokenLinkCard() {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    return Card(
+      elevation: 4,
+      child: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: Row(
+          children: [
+            Icon(Icons.link_off, color: theme.colorScheme.error, size: 32),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Text(
+                l10n.bodyResultBrokenLink,
+                style: theme.textTheme.bodyLarge,
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -767,20 +799,19 @@ class _ResultScreenState extends State<ResultScreen> {
     final skippedChecks = provider.safetyChecks
         .where((check) => check.skipped)
         .toList();
+    // With nothing wrong, the verdict card above already says so. This card
+    // then only holds the details, in a calm style (no warning colour).
+    final isNeutral = !provider.isLoading && !hasIssues;
 
     return Card(
       elevation: 4,
-      color: isDark
+      color: isNeutral
+          ? null
+          : isDark
           ? (provider.isLoading
                 ? const Color(0xFF0D253F)
-                : hasIssues
-                ? const Color(0xFF3F0D0D)
-                : const Color(0xFF3F2B0D))
-          : (provider.isLoading
-                ? Colors.blue[50]
-                : hasIssues
-                ? Colors.red[50]
-                : Colors.orange[50]),
+                : const Color(0xFF3F0D0D))
+          : (provider.isLoading ? Colors.blue[50] : Colors.red[50]),
       child: Padding(
         padding: const EdgeInsets.all(16.0),
         child: Column(
@@ -797,8 +828,10 @@ class _ResultScreenState extends State<ResultScreen> {
                   )
                 else
                   Icon(
-                    hasIssues ? Icons.warning : Icons.info_outline,
-                    color: hasIssues ? Colors.red : Colors.orange,
+                    hasIssues ? Icons.warning : Icons.fact_check_outlined,
+                    color: hasIssues
+                        ? Colors.red
+                        : theme.colorScheme.onSurfaceVariant,
                     size: 32,
                   ),
                 const SizedBox(width: 16),
@@ -809,42 +842,33 @@ class _ResultScreenState extends State<ResultScreen> {
                       Text(
                         provider.isLoading
                             ? l10n.titleSafetyCheckInProgress
+                            : isNeutral
+                            ? l10n.titleSafetyCheckDetails
                             : l10n.titleSafetyAnalysis,
                         style: TextStyle(
                           fontWeight: FontWeight.bold,
                           fontSize: 16,
-                          color: isDark
+                          color: isNeutral
+                              ? theme.colorScheme.onSurface
+                              : isDark
                               ? (provider.isLoading
                                     ? Colors.blue[200]
-                                    : hasIssues
-                                    ? Colors.red[200]
-                                    : Colors.orange[200])
+                                    : Colors.red[200])
                               : (provider.isLoading
                                     ? Colors.blue[700]
-                                    : hasIssues
-                                    ? Colors.red[700]
-                                    : Colors.orange[700]),
+                                    : Colors.red[700]),
                         ),
                       ),
-                      if (!provider.isLoading) const SizedBox(height: 4),
-                      if (!provider.isLoading)
+                      if (hasIssues && !provider.isLoading) ...[
+                        const SizedBox(height: 4),
                         Text(
-                          hasIssues
-                              ? l10n.bodySafetyIssuesDetected(
-                                  failedChecks.length,
-                                )
-                              : l10n.bodySafetyNoIssues,
+                          l10n.bodySafetyIssuesDetected(failedChecks.length),
                           style: TextStyle(
                             fontSize: 14,
-                            color: isDark
-                                ? (hasIssues
-                                      ? Colors.red[300]
-                                      : Colors.orange[300])
-                                : (hasIssues
-                                      ? Colors.red[600]
-                                      : Colors.orange[600]),
+                            color: isDark ? Colors.red[300] : Colors.red[600],
                           ),
                         ),
+                      ],
                     ],
                   ),
                 ),
@@ -1565,17 +1589,23 @@ class _ResultScreenState extends State<ResultScreen> {
   }
 
   Future<void> _openUrl(String url) async {
-    final uri = Uri.parse(url);
-    if (await canLaunchUrl(uri)) {
-      await launchUrl(uri, mode: LaunchMode.externalApplication);
-    } else {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(AppLocalizations.of(context).errorResultLaunchFailed),
-        ),
-      );
+    var launched = false;
+    final uri = Uri.tryParse(url.trim());
+    if (uri != null) {
+      try {
+        if (await canLaunchUrl(uri)) {
+          launched = await launchUrl(uri, mode: LaunchMode.externalApplication);
+        }
+      } catch (e, st) {
+        AppLogger.error('Opening link failed', error: e, stackTrace: st);
+      }
     }
+    if (launched || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(AppLocalizations.of(context).errorResultLaunchFailed),
+      ),
+    );
   }
 
   Future<void> _copyToClipboard(String text) async {

@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sreerajp_qr_studio/core/logging/app_logger.dart';
 import 'package:sreerajp_qr_studio/models/app_message.dart';
 import 'package:sreerajp_qr_studio/models/safety_check_result.dart';
+import 'package:sreerajp_qr_studio/services/punycode.dart';
 
 class UrlSafetyService {
   /// SharedPreferences key for the opt-in "active online checks" setting.
@@ -58,20 +59,51 @@ class UrlSafetyService {
     return response;
   }
 
+  /// Runs every check at the same time and returns the results in a fixed
+  /// order. Each check catches its own errors, so one slow or failing
+  /// service does not hold up or break the others.
   Future<List<SafetyCheckResult>> runAllChecks(String url) async {
     final activeProbing = await isActiveProbingEnabled();
-    return [
-      await checkSslCertificate(url, activeProbing: activeProbing),
-      await checkUrlRedirects(url, activeProbing: activeProbing),
-      await checkSuspiciousPatterns(url),
-      await checkUrlShorteners(url, activeProbing: activeProbing),
-      await checkHomographAttacks(url),
-      await checkGoogleSafeBrowsing(url),
-      await checkVirusTotal(url),
-      await checkUrlhaus(url),
-      await checkPhishTank(url),
-      await checkOpenPhish(url),
-    ];
+    return Future.wait([
+      checkSslCertificate(url, activeProbing: activeProbing),
+      checkUrlRedirects(url, activeProbing: activeProbing),
+      checkSuspiciousPatterns(url),
+      checkUrlShorteners(url, activeProbing: activeProbing),
+      checkHomographAttacks(url),
+      checkGoogleSafeBrowsing(url),
+      checkVirusTotal(url),
+      checkUrlhaus(url),
+      checkPhishTank(url),
+      checkOpenPhish(url),
+    ]);
+  }
+
+  /// The authority part of [url] as written (`user@host:port`), without
+  /// percent-encoding. Empty when the text has no `://`.
+  static String rawAuthorityOf(String url) {
+    final schemeEnd = url.indexOf('://');
+    if (schemeEnd < 0) return '';
+    final rest = url.substring(schemeEnd + 3);
+    // Browsers treat a backslash like '/', so it ends the authority too.
+    final end = rest.indexOf(RegExp(r'[/?#\\]'));
+    return end < 0 ? rest : rest.substring(0, end);
+  }
+
+  /// The host of [url] as written, so non-ASCII letters are kept. Drops the
+  /// user-info part (everything up to the last `@`) and the port. A link like
+  /// `https://paypal.com@evil.example` returns `evil.example`, the real host.
+  static String rawHostOf(String url) {
+    final authority = rawAuthorityOf(url);
+    if (authority.isEmpty && !url.contains('://')) {
+      return Uri.tryParse(url)?.host ?? '';
+    }
+    final hostPort = authority.substring(authority.lastIndexOf('@') + 1);
+    if (hostPort.startsWith('[')) {
+      final close = hostPort.indexOf(']');
+      return close < 0 ? hostPort : hostPort.substring(0, close + 1);
+    }
+    final colon = hostPort.indexOf(':');
+    return colon < 0 ? hostPort : hostPort.substring(0, colon);
   }
 
   /// Whether the user has opted into active online checks (default false).
@@ -314,6 +346,18 @@ class UrlSafetyService {
         }
       }
 
+      // `https://bank.com@evil.example` opens evil.example: the text before
+      // `@` is only a user name, but it looks like the site.
+      if (uri.userInfo.isNotEmpty || rawAuthorityOf(url).contains('@')) {
+        detectedPatterns.add(AppMessageKey.patternUserInfo.name);
+      }
+
+      // Web links almost never name a port; one other than 80/443 is a trap.
+      final isWeb = uri.scheme == 'http' || uri.scheme == 'https';
+      if (isWeb && uri.hasPort && uri.port != 80 && uri.port != 443) {
+        detectedPatterns.add(AppMessageKey.patternUnusualPort.name);
+      }
+
       if (detectedPatterns.isEmpty) {
         return const SafetyCheckResult(
           checkName: AppMessage(AppMessageKey.checkNamePattern),
@@ -483,11 +527,20 @@ class UrlSafetyService {
     try {
       // Extract host from the raw URL string so Unicode characters are preserved.
       // Uri.parse percent-encodes non-ASCII host chars, which defeats lookalike detection.
-      final authorityIndex = url.indexOf('://');
-      final rawHost = authorityIndex >= 0
-          ? url.substring(authorityIndex + 3).split('/').first.split(':').first
-          : Uri.parse(url).host;
-      final domain = rawHost.toLowerCase();
+      final rawHost = rawHostOf(url);
+
+      // Punycode (`xn--`) is how lookalike letters travel as plain ASCII;
+      // check the decoded text, not the encoding.
+      final isEncoded = Punycode.hasEncodedLabel(rawHost);
+      final decodedHost = isEncoded ? Punycode.decodeHost(rawHost) : rawHost;
+      if (decodedHost == null) {
+        return const SafetyCheckResult(
+          checkName: AppMessage(AppMessageKey.checkNameHomograph),
+          passed: false,
+          message: AppMessage(AppMessageKey.homographPunycodeInvalid),
+        );
+      }
+      final domain = decodedHost.toLowerCase();
 
       const suspiciousChars = {
         'ı': 'i',
@@ -505,6 +558,7 @@ class UrlSafetyService {
         'ј': 'j',
         'ԁ': 'd',
         'ԛ': 'q',
+        'ӏ': 'l',
         'ο': 'o',
         'υ': 'u',
         'ν': 'v',
@@ -531,10 +585,17 @@ class UrlSafetyService {
         return SafetyCheckResult(
           checkName: const AppMessage(AppMessageKey.checkNameHomograph),
           passed: false,
+          // Listing the lookalikes ("а → a") shows the trick best. With no
+          // known lookalike, an encoded address shows its decoded form.
           message: foundChars.isNotEmpty
               ? AppMessage(
                   AppMessageKey.homographLookalikes,
                   args: {'characters': foundChars.join(', ')},
+                )
+              : isEncoded
+              ? AppMessage(
+                  AppMessageKey.homographPunycode,
+                  args: {'host': decodedHost},
                 )
               : const AppMessage(AppMessageKey.homographMixedScripts),
         );

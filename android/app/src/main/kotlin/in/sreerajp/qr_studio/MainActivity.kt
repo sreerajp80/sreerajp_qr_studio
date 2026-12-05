@@ -9,7 +9,11 @@ import android.hardware.SensorManager
 import android.net.wifi.WifiConfiguration
 import android.net.wifi.WifiManager
 import android.net.wifi.WifiNetworkSuggestion
+import android.content.ActivityNotFoundException
+import android.net.Uri
 import android.os.Build
+import android.provider.CalendarContract
+import android.provider.ContactsContract
 import android.provider.Settings
 import io.flutter.embedding.android.FlutterFragmentActivity
 import io.flutter.embedding.engine.FlutterEngine
@@ -39,10 +43,14 @@ class MainActivity: FlutterFragmentActivity() {
     private val ghostScanChannel = "in.sreerajp.qr_studio/ghost_scan"
     private val scanBubbleChannel = "in.sreerajp.qr_studio/scan_bubble"
     private val windowChannel = "in.sreerajp.qr_studio/window"
+    private val actionsChannel = "in.sreerajp.qr_studio/actions"
     private var pendingGhostScanCapture: Map<String, Any>? = null
     private var ghostScanMethodChannel: MethodChannel? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        // Before the share plugin reads it (it would crash on a file we may
+        // not open).
+        dropUnreadableSharedFiles(intent)
         super.onCreate(savedInstanceState)
         publishScanBubbleShortcut()
     }
@@ -71,6 +79,14 @@ class MainActivity: FlutterFragmentActivity() {
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, actionsChannel).setMethodCallHandler { call, result ->
+            when (call.method) {
+                "saveContact" -> result.success(openNewContact(call.arguments as? Map<*, *>))
+                "addCalendarEvent" -> result.success(openNewCalendarEvent(call.arguments as? Map<*, *>))
+                else -> result.notImplemented()
+            }
+        }
         // Screenshot / screen-recording protection for sensitive screens
         // (FLAG_SECURE). Dart turns it on while such a screen is open.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, windowChannel).setMethodCallHandler { call, result ->
@@ -266,9 +282,130 @@ class MainActivity: FlutterFragmentActivity() {
     }
 
     override fun onNewIntent(intent: Intent) {
+        dropUnreadableSharedFiles(intent)
         super.onNewIntent(intent)
         setIntent(intent)
         handleGhostScanIntent(intent)
+    }
+
+    /**
+     * Opens the system "new contact" screen with the scanned details filled
+     * in. Nothing is saved until the user taps Save there.
+     */
+    private fun openNewContact(args: Map<*, *>?): Boolean {
+        if (args == null) return false
+        val intent = Intent(ContactsContract.Intents.Insert.ACTION).apply {
+            type = ContactsContract.RawContacts.CONTENT_TYPE
+            putNonEmpty(ContactsContract.Intents.Insert.NAME, args["name"])
+            putNonEmpty(ContactsContract.Intents.Insert.COMPANY, args["company"])
+            putNonEmpty(ContactsContract.Intents.Insert.JOB_TITLE, args["jobTitle"])
+            putNonEmpty(ContactsContract.Intents.Insert.POSTAL, args["address"])
+            val phones = (args["phones"] as? List<*>).orEmpty().map { it.toString() }
+            val phoneKeys = listOf(
+                ContactsContract.Intents.Insert.PHONE,
+                ContactsContract.Intents.Insert.SECONDARY_PHONE,
+                ContactsContract.Intents.Insert.TERTIARY_PHONE,
+            )
+            phones.zip(phoneKeys).forEach { (value, key) -> putNonEmpty(key, value) }
+            val emails = (args["emails"] as? List<*>).orEmpty().map { it.toString() }
+            val emailKeys = listOf(
+                ContactsContract.Intents.Insert.EMAIL,
+                ContactsContract.Intents.Insert.SECONDARY_EMAIL,
+                ContactsContract.Intents.Insert.TERTIARY_EMAIL,
+            )
+            emails.zip(emailKeys).forEach { (value, key) -> putNonEmpty(key, value) }
+        }
+        return startSafely(intent)
+    }
+
+    /**
+     * Opens the phone's calendar app with a new event filled in. Nothing is
+     * saved until the user saves it there, and nothing goes to the network.
+     */
+    private fun openNewCalendarEvent(args: Map<*, *>?): Boolean {
+        if (args == null) return false
+        val begin = (args["beginMillis"] as? Number)?.toLong() ?: return false
+        val end = (args["endMillis"] as? Number)?.toLong() ?: (begin + 3_600_000L)
+        val intent = Intent(Intent.ACTION_INSERT).apply {
+            data = CalendarContract.Events.CONTENT_URI
+            putExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, begin)
+            putExtra(CalendarContract.EXTRA_EVENT_END_TIME, end)
+            putExtra(CalendarContract.EXTRA_EVENT_ALL_DAY, args["allDay"] == true)
+            putNonEmpty(CalendarContract.Events.TITLE, args["title"])
+            putNonEmpty(CalendarContract.Events.DESCRIPTION, args["description"])
+            putNonEmpty(CalendarContract.Events.EVENT_LOCATION, args["location"])
+        }
+        return startSafely(intent)
+    }
+
+    private fun Intent.putNonEmpty(key: String, value: Any?) {
+        val text = value?.toString()?.trim().orEmpty()
+        if (text.isNotEmpty()) putExtra(key, text)
+    }
+
+    private fun startSafely(intent: Intent): Boolean = try {
+        startActivity(intent)
+        true
+    } catch (e: ActivityNotFoundException) {
+        false
+    } catch (e: SecurityException) {
+        false
+    }
+
+    /**
+     * This activity takes shared images and PDFs from any app. If a shared
+     * file cannot be opened (no read grant, missing file), the share plugin
+     * throws and the whole app closes. Drop such files here so the app opens
+     * normally instead.
+     */
+    private fun dropUnreadableSharedFiles(intent: Intent?) {
+        if (intent == null) return
+        val action = intent.action
+        if (action != Intent.ACTION_SEND && action != Intent.ACTION_SEND_MULTIPLE) return
+        try {
+            if (action == Intent.ACTION_SEND) {
+                val uri = streamUri(intent) ?: return
+                if (!canRead(uri)) {
+                    intent.removeExtra(Intent.EXTRA_STREAM)
+                }
+            } else {
+                val uris = streamUris(intent) ?: return
+                val readable = ArrayList(uris.filter { canRead(it) })
+                val dropped = uris.size - readable.size
+                if (dropped > 0) {
+                    if (readable.isEmpty()) {
+                        intent.removeExtra(Intent.EXTRA_STREAM)
+                    } else {
+                        intent.putParcelableArrayListExtra(Intent.EXTRA_STREAM, readable)
+                    }
+                }
+            }
+        } catch (e: Exception) {
+            // Broken extras from the sender: drop them all.
+            intent.removeExtra(Intent.EXTRA_STREAM)
+        }
+    }
+
+    private fun streamUri(intent: Intent): Uri? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            intent.getParcelableExtra(Intent.EXTRA_STREAM, Uri::class.java)
+        } else {
+            @Suppress("DEPRECATION")
+            intent.getParcelableExtra(Intent.EXTRA_STREAM)
+        }
+
+    private fun streamUris(intent: Intent): List<Uri>? =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM, Uri::class.java)
+        } else {
+            @Suppress("DEPRECATION")
+            intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM)
+        }
+
+    private fun canRead(uri: Uri): Boolean = try {
+        contentResolver.openFileDescriptor(uri, "r")?.use { true } ?: false
+    } catch (e: Exception) {
+        false
     }
 
     /**

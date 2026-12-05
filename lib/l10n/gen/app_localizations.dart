@@ -1684,12 +1684,6 @@ abstract class AppLocalizations {
   /// **'{count, plural, =1{1 security issue detected} other{{count} security issues detected}}'**
   String bodySafetyIssuesDetected(int count);
 
-  /// Shown when every safety check passed
-  ///
-  /// In en, this message translates to:
-  /// **'No issues detected'**
-  String get bodySafetyNoIssues;
-
   /// Advice shown when the link passed the checks but still needs care
   ///
   /// In en, this message translates to:
@@ -3219,6 +3213,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Multiple Subdomains'**
   String get labelPatternManySubdomains;
+
+  /// Suspicious pattern: text before an @ sign in a link looks like a site name but is not where the link goes
+  ///
+  /// In en, this message translates to:
+  /// **'@ hides real site'**
+  String get labelPatternUserInfo;
+
+  /// Suspicious pattern: the link names a network port other than the normal web ports
+  ///
+  /// In en, this message translates to:
+  /// **'Unusual port'**
+  String get labelPatternUnusualPort;
+
+  /// Result when an encoded (xn--) web address hides lookalike letters; host is the decoded address
+  ///
+  /// In en, this message translates to:
+  /// **'Hidden lookalike letters. This address really reads: {host}'**
+  String bodyHomographPunycode(String host);
+
+  /// Result when an encoded (xn--) web address cannot be decoded
+  ///
+  /// In en, this message translates to:
+  /// **'This web address is encoded in a way that can\'t be read'**
+  String get bodyHomographPunycodeInvalid;
+
+  /// Title of the link check card when no check failed; it then only lists the details
+  ///
+  /// In en, this message translates to:
+  /// **'Check details'**
+  String get titleSafetyCheckDetails;
+
+  /// Shown when scanned text starts like a web link but is not a valid one
+  ///
+  /// In en, this message translates to:
+  /// **'This link is broken and can\'t be checked or opened.'**
+  String get bodyResultBrokenLink;
 
   /// Result when a link looks shortened by its shape
   ///
@@ -5209,7 +5239,7 @@ abstract class AppLocalizations {
   /// Second highlight bullet for URL safety slide
   ///
   /// In en, this message translates to:
-  /// **'TLD Entropy & Port Trap Analysis'**
+  /// **'Lookalike, @ and port checks'**
   String get bodyOnboardingSlide1Bullet2;
 
   /// Third highlight bullet for URL safety slide

@@ -220,13 +220,10 @@ class ContactActionCard extends StatelessWidget {
   }
 
   void _launchCall(BuildContext context, String number) async {
-    final uri = Uri.parse('tel:$number');
     try {
-      if (await canLaunchUrl(uri)) {
-        await launchUrl(uri, mode: LaunchMode.externalApplication);
-      } else {
-        await launchUrl(uri, mode: LaunchMode.externalApplication);
-      }
+      // Built from parts, so odd characters in scanned text cannot throw.
+      final uri = Uri(scheme: 'tel', path: number);
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
     } catch (_) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -241,13 +238,10 @@ class ContactActionCard extends StatelessWidget {
   }
 
   void _launchEmail(BuildContext context, String email) async {
-    final uri = Uri.parse('mailto:$email');
     try {
-      if (await canLaunchUrl(uri)) {
-        await launchUrl(uri, mode: LaunchMode.externalApplication);
-      } else {
-        await launchUrl(uri, mode: LaunchMode.externalApplication);
-      }
+      // Built from parts, so odd characters in scanned text cannot throw.
+      final uri = Uri(scheme: 'mailto', path: email);
+      await launchUrl(uri, mode: LaunchMode.externalApplication);
     } catch (_) {
       if (context.mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

@@ -171,8 +171,13 @@ class _CodeForgeScreenState extends State<CodeForgeScreen> {
             Text(l10n.titleCodeForge),
             Text(
               l10n.labelCodeForgeSubtitle,
+              // Same colour as the app bar title, a little softer, so it
+              // stays readable on every theme's app bar.
               style: theme.textTheme.labelSmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
+                color:
+                    (theme.appBarTheme.foregroundColor ??
+                            theme.colorScheme.onSurface)
+                        .withValues(alpha: 0.75),
               ),
             ),
           ],

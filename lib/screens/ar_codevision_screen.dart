@@ -82,6 +82,7 @@ class _ArCodevisionScreenState extends State<ArCodevisionScreen>
   Future<void> _toggleTorch() async {
     try {
       await _controller?.toggleTorch();
+      if (!mounted) return;
       setState(() {
         _isTorchOn = !_isTorchOn;
       });

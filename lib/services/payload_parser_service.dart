@@ -400,6 +400,9 @@ class PayloadParserService {
     String location = '';
     DateTime? dtStart;
     DateTime? dtEnd;
+    // All-day means the start has a date but no time (`20261210`), not just
+    // a start at midnight.
+    var startHasTime = false;
 
     final lines = raw.split(RegExp(r'\r?\n'));
     for (final line in lines) {
@@ -412,6 +415,7 @@ class PayloadParserService {
         location = trimmed.substring(9);
       } else if (trimmed.startsWith('DTSTART:')) {
         dtStart = _parseICalDate(trimmed.substring(8));
+        startHasTime = trimmed.toUpperCase().contains('T', 8);
       } else if (trimmed.startsWith('DTSTART;VALUE=DATE:')) {
         dtStart = _parseICalDate(trimmed.substring(19));
       } else if (trimmed.startsWith('DTEND:')) {
@@ -430,7 +434,7 @@ class PayloadParserService {
       location: location,
       dtStart: dtStart,
       dtEnd: dtEnd,
-      isAllDay: dtStart != null && dtStart.hour == 0 && dtStart.minute == 0,
+      isAllDay: dtStart != null && !startHasTime,
     );
   }
 
@@ -560,6 +564,11 @@ class PayloadParserService {
           }
         }
 
+        // A trailing `Z` means UTC; show it in the phone's own time zone.
+        // Without it, the time is already local ("floating") time.
+        if (rawStr.trim().toUpperCase().endsWith('Z')) {
+          return DateTime.utc(year, month, day, hour, minute, second).toLocal();
+        }
         return DateTime(year, month, day, hour, minute, second);
       } catch (_) {}
     }

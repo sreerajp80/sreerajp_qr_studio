@@ -1307,10 +1307,6 @@
       }
     }
   },
-  "bodySafetyNoIssues": "No issues detected",
-  "@bodySafetyNoIssues": {
-    "description": "Shown when every safety check passed"
-  },
   "helpSafetyTrustSource": "Only open this URL if you trust the source",
   "@helpSafetyTrustSource": {
     "description": "Advice shown when the link passed the checks but still needs care"
@@ -2511,6 +2507,35 @@
   "labelPatternManySubdomains": "Multiple Subdomains",
   "@labelPatternManySubdomains": {
     "description": "Suspicious pattern: unusually many subdomains"
+  },
+  "labelPatternUserInfo": "@ hides real site",
+  "@labelPatternUserInfo": {
+    "description": "Suspicious pattern: text before an @ sign in a link looks like a site name but is not where the link goes"
+  },
+  "labelPatternUnusualPort": "Unusual port",
+  "@labelPatternUnusualPort": {
+    "description": "Suspicious pattern: the link names a network port other than the normal web ports"
+  },
+  "bodyHomographPunycode": "Hidden lookalike letters. This address really reads: {host}",
+  "@bodyHomographPunycode": {
+    "description": "Result when an encoded (xn--) web address hides lookalike letters; host is the decoded address",
+    "placeholders": {
+      "host": {
+        "type": "String"
+      }
+    }
+  },
+  "bodyHomographPunycodeInvalid": "This web address is encoded in a way that can't be read",
+  "@bodyHomographPunycodeInvalid": {
+    "description": "Result when an encoded (xn--) web address cannot be decoded"
+  },
+  "titleSafetyCheckDetails": "Check details",
+  "@titleSafetyCheckDetails": {
+    "description": "Title of the link check card when no check failed; it then only lists the details"
+  },
+  "bodyResultBrokenLink": "This link is broken and can't be checked or opened.",
+  "@bodyResultBrokenLink": {
+    "description": "Shown when scanned text starts like a web link but is not a valid one"
   },
   "bodyShortenerPossibleShortDomain": "Possible URL shortener: short domain with minimal path",
   "@bodyShortenerPossibleShortDomain": {
@@ -3881,7 +3906,7 @@
   "@bodyOnboardingSlide1Bullet1": {
     "description": "First highlight bullet for URL safety slide"
   },
-  "bodyOnboardingSlide1Bullet2": "TLD Entropy & Port Trap Analysis",
+  "bodyOnboardingSlide1Bullet2": "Lookalike, @ and port checks",
   "@bodyOnboardingSlide1Bullet2": {
     "description": "Second highlight bullet for URL safety slide"
   },

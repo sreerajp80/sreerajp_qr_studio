@@ -27,75 +27,65 @@ class PayloadActionService {
     }
   }
 
-  /// Opens Google Maps with coordinates.
+  /// Opens Google Maps with coordinates, or any map app through `geo:`.
   static Future<bool> openGoogleMaps(GeoPayload geo) async {
-    final mapsUrl = Uri.parse(
-      'https://www.google.com/maps/search/?api=1&query=${geo.latitude},${geo.longitude}',
-    );
-    if (await canLaunchUrl(mapsUrl)) {
-      return await launchUrl(mapsUrl, mode: LaunchMode.externalApplication);
-    }
-    final geoUri = Uri.parse('geo:${geo.latitude},${geo.longitude}');
-    if (await canLaunchUrl(geoUri)) {
-      return await launchUrl(geoUri, mode: LaunchMode.externalApplication);
-    }
-    return false;
-  }
-
-  /// Launches device contact card insertion or phone/email intents.
-  static Future<bool> saveContact(ContactPayload contact) async {
-    // Android Insert Contact Intent
-    final nameEncoded = Uri.encodeComponent(contact.name);
-    final phoneEncoded = contact.phones.isNotEmpty
-        ? Uri.encodeComponent(contact.phones.first.value)
-        : '';
-    final emailEncoded = contact.emails.isNotEmpty
-        ? Uri.encodeComponent(contact.emails.first.value)
-        : '';
-
-    final intentUri = Uri.parse(
-      'intent:#Intent;action=android.intent.action.INSERT;type=vnd.android.cursor.dir/contact;'
-      's.name=$nameEncoded;s.phone=$phoneEncoded;s.email=$emailEncoded;end',
-    );
-
-    if (await canLaunchUrl(intentUri)) {
-      return await launchUrl(intentUri, mode: LaunchMode.externalApplication);
-    }
-
-    if (contact.phones.isNotEmpty) {
-      final telUri = Uri.parse('tel:${contact.phones.first.value}');
-      if (await canLaunchUrl(telUri)) {
-        return await launchUrl(telUri, mode: LaunchMode.externalApplication);
+    try {
+      final mapsUrl = Uri.parse(
+        'https://www.google.com/maps/search/?api=1&query=${geo.latitude},${geo.longitude}',
+      );
+      if (await canLaunchUrl(mapsUrl)) {
+        return await launchUrl(mapsUrl, mode: LaunchMode.externalApplication);
       }
+      final geoUri = Uri.parse('geo:${geo.latitude},${geo.longitude}');
+      if (await canLaunchUrl(geoUri)) {
+        return await launchUrl(geoUri, mode: LaunchMode.externalApplication);
+      }
+    } catch (_) {
+      // No app can open it; the caller shows a friendly message.
     }
     return false;
   }
 
-  /// Adds event to device calendar via Google Calendar template URL or system intent.
+  static const MethodChannel _actionsChannel = MethodChannel(
+    'in.sreerajp.qr_studio/actions',
+  );
+
+  /// Opens Android's "new contact" screen with the scanned details filled
+  /// in. The user saves it there. Works offline.
+  static Future<bool> saveContact(ContactPayload contact) async {
+    try {
+      final ok = await _actionsChannel.invokeMethod<bool>('saveContact', {
+        'name': contact.name,
+        'phones': contact.phones.map((p) => p.value).take(3).toList(),
+        'emails': contact.emails.map((e) => e.value).take(3).toList(),
+        'company': contact.organization,
+        'jobTitle': contact.title,
+        'address': contact.addresses.isEmpty ? '' : contact.addresses.first,
+      });
+      return ok == true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Opens the phone's own calendar app with the event filled in. The user
+  /// saves it there. Works offline; nothing is sent to a website.
   static Future<bool> addToCalendar(CalendarPayload calendar) async {
-    String formatCalDate(DateTime? dt) {
-      if (dt == null) return '';
-      return '${dt.toUtc().toString().replaceAll(RegExp(r'[^0-9]'), '').substring(0, 15)}Z';
+    try {
+      final begin = calendar.dtStart ?? DateTime.now();
+      final end = calendar.dtEnd ?? begin.add(const Duration(hours: 1));
+      final ok = await _actionsChannel.invokeMethod<bool>('addCalendarEvent', {
+        'title': calendar.summary,
+        'description': calendar.description,
+        'location': calendar.location,
+        'beginMillis': begin.millisecondsSinceEpoch,
+        'endMillis': end.millisecondsSinceEpoch,
+        'allDay': calendar.isAllDay,
+      });
+      return ok == true;
+    } catch (_) {
+      return false;
     }
-
-    final startStr = formatCalDate(calendar.dtStart ?? DateTime.now());
-    final endStr = formatCalDate(
-      calendar.dtEnd ??
-          (calendar.dtStart ?? DateTime.now()).add(const Duration(hours: 1)),
-    );
-
-    final calUrl = Uri.parse(
-      'https://calendar.google.com/calendar/render?action=TEMPLATE'
-      '&text=${Uri.encodeComponent(calendar.summary)}'
-      '&details=${Uri.encodeComponent(calendar.description)}'
-      '&location=${Uri.encodeComponent(calendar.location)}'
-      '&dates=$startStr/$endStr',
-    );
-
-    if (await canLaunchUrl(calUrl)) {
-      return await launchUrl(calUrl, mode: LaunchMode.externalApplication);
-    }
-    return false;
   }
 
   static final RegExp _upiAmountPattern = RegExp(r'^\d{1,7}(\.\d{1,2})?$');
@@ -201,8 +191,8 @@ class PayloadActionService {
 
   /// Opens the phone dialer with the given number.
   static Future<bool> dialPhone(PhonePayload phone) async {
-    final uri = Uri.parse('tel:${phone.number}');
     try {
+      final uri = Uri(scheme: 'tel', path: phone.number);
       if (await canLaunchUrl(uri)) {
         return await launchUrl(uri, mode: LaunchMode.externalApplication);
       }

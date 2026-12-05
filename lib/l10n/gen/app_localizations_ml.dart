@@ -926,9 +926,6 @@ class AppLocalizationsMl extends AppLocalizations {
   }
 
   @override
-  String get bodySafetyNoIssues => 'പ്രശ്നങ്ങളൊന്നും കണ്ടെത്തിയില്ല';
-
-  @override
   String get helpSafetyTrustSource =>
       'ഉറവിടം വിശ്വസനീയമെങ്കിൽ മാത്രം ഈ ലിങ്ക് തുറക്കുക';
 
@@ -1804,6 +1801,28 @@ class AppLocalizationsMl extends AppLocalizations {
 
   @override
   String get labelPatternManySubdomains => 'ഒന്നിലധികം സബ് ഡൊമെയ്നുകൾ';
+
+  @override
+  String get labelPatternUserInfo => '@ യഥാർഥ സൈറ്റ് മറയ്ക്കുന്നു';
+
+  @override
+  String get labelPatternUnusualPort => 'അസാധാരണ പോർട്ട്';
+
+  @override
+  String bodyHomographPunycode(String host) {
+    return 'മറഞ്ഞിരിക്കുന്ന രൂപസാദൃശ്യ അക്ഷരങ്ങൾ. ഈ വിലാസം യഥാർഥത്തിൽ ഇതാണ്: $host';
+  }
+
+  @override
+  String get bodyHomographPunycodeInvalid =>
+      'ഈ വെബ് വിലാസം വായിക്കാനാകാത്ത രീതിയിൽ എൻകോഡ് ചെയ്തിരിക്കുന്നു';
+
+  @override
+  String get titleSafetyCheckDetails => 'പരിശോധനാ വിശദാംശങ്ങൾ';
+
+  @override
+  String get bodyResultBrokenLink =>
+      'ഈ ലിങ്ക് തകരാറിലാണ്; ഇത് പരിശോധിക്കാനോ തുറക്കാനോ കഴിയില്ല.';
 
   @override
   String get bodyShortenerPossibleShortDomain =>
@@ -2868,8 +2887,7 @@ class AppLocalizationsMl extends AppLocalizations {
       'പ്രോട്ടോക്കോളും വ്യാജ ഡൊമെയ്ൻ പ്രതിരോധവും';
 
   @override
-  String get bodyOnboardingSlide1Bullet2 =>
-      'ടിഎൽഡി എൻട്രോപ്പിയും പോർട്ട് പരിശോധനയും';
+  String get bodyOnboardingSlide1Bullet2 => 'രൂപസാദൃശ്യ, @, പോർട്ട് പരിശോധനകൾ';
 
   @override
   String get bodyOnboardingSlide1Bullet3 =>

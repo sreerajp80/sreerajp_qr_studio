@@ -85,8 +85,28 @@ END:VCALENDAR
       final cal = payload as CalendarPayload;
       expect(cal.summary, equals('Team Sync Meeting'));
       expect(cal.location, equals('Conference Room A'));
+      // `Z` means UTC: 09:00 UTC, shown in the phone's own time zone.
+      expect(cal.dtStart, equals(DateTime.utc(2026, 7, 31, 9).toLocal()));
+      expect(cal.dtEnd, equals(DateTime.utc(2026, 7, 31, 10).toLocal()));
+      expect(cal.isAllDay, isFalse);
+    });
+
+    test('calendar time without Z is local time', () {
+      final cal = parser.parse(
+        'BEGIN:VEVENT\nSUMMARY:Local\nDTSTART:20260731T090000\nEND:VEVENT',
+      ) as CalendarPayload;
       expect(cal.dtStart, equals(DateTime(2026, 7, 31, 9)));
-      expect(cal.dtEnd, equals(DateTime(2026, 7, 31, 10)));
+    });
+
+    test('a midnight start is not all-day; a date-only start is', () {
+      final midnight = parser.parse(
+        'BEGIN:VEVENT\nSUMMARY:Night\nDTSTART:20260731T000000\nEND:VEVENT',
+      ) as CalendarPayload;
+      expect(midnight.isAllDay, isFalse);
+      final allDay = parser.parse(
+        'BEGIN:VEVENT\nSUMMARY:Day\nDTSTART;VALUE=DATE:20260731\nEND:VEVENT',
+      ) as CalendarPayload;
+      expect(allDay.isAllDay, isTrue);
     });
 
     test('parses UPI Payment payload correctly', () {

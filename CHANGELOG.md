@@ -75,8 +75,30 @@ change is in [`change_log/`](change_log/).
   bars (before, the preview could be blank or the numbers could not be seen).
 - Text no longer runs off the screen in the camera adjustments panel or on the label under a
   detected code, in any language or with large text.
+- **Save to Contacts** now opens the phone's "new contact" screen with the name, phone numbers,
+  email and company filled in. Before, it opened the dialer and the name and email were lost.
+- **Add to calendar** now opens the phone's own calendar app with the right date and time,
+  offline. Before, it opened the Google Calendar website and the time was wrong.
+- The app no longer closes when another app shares an image or PDF it cannot read.
+- A link that starts with `http://` but is broken now says so, instead of showing an empty
+  screen.
+- When nothing is wrong with a link, the details card is no longer orange, and it no longer
+  repeats the verdict.
+- The CodeForge subtitle is readable on the coloured title bar.
+- On narrow phones, the page-preview bar shows a shield instead of a cut-off "SANDBO…" word.
+- Link checks now run together, so the result comes faster when online checks are on.
 
 ### Security
+- Links that hide the real site behind an `@` (for example `https://bank.com@evil.example`)
+  are now flagged. The lookalike-letter check now reads the real site name in such links.
+- Web addresses written in punycode (`xn--…`) are now decoded and checked for lookalike
+  letters; the warning shows what the address really says. Links with non-English letters in
+  the site name are now checked too.
+- Links that use an unusual port (not 80 or 443) are now flagged.
+- If you scan one link and then another, a slow safety result for the first link can no longer
+  appear on the second link's screen.
+- Wi-Fi passwords and 2FA secrets are now hidden in the scanned text and in the History list.
+  The Wi-Fi card's own "show" and "copy" buttons still work.
 - Another app on the phone can no longer make SreerajP QR Studio delete its own files (such
   as scan history or settings) through the screen-scan hand-off.
 - When a hidden message opens through an old, weaker encryption format (StegoQR v1 and

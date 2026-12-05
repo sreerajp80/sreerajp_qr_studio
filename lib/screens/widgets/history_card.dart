@@ -5,6 +5,7 @@ import 'package:share_plus/share_plus.dart';
 import 'package:sreerajp_qr_studio/l10n/formatting_locale.dart';
 import 'package:sreerajp_qr_studio/l10n/gen/app_localizations.dart';
 import 'package:sreerajp_qr_studio/models/scan_record.dart';
+import 'package:sreerajp_qr_studio/services/secret_masker.dart';
 
 /// Card widget rendering a single scan history item with rich metadata badges and quick actions.
 class HistoryCard extends StatelessWidget {
@@ -298,7 +299,7 @@ class HistoryCard extends StatelessWidget {
               ),
               const SizedBox(height: 8),
               Text(
-                record.rawContent,
+                SecretMasker.maskForDisplay(record.rawContent),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.bodyMedium?.copyWith(

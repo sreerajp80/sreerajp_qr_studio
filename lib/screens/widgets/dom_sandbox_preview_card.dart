@@ -56,108 +56,132 @@ class _DomSandboxPreviewCardState extends State<DomSandboxPreviewCard> {
             child: Container(
               color: Colors.grey.shade900,
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              child: Row(
-                children: [
-                  // Window Control Buttons Mockup
-                  Row(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final compactBadge = constraints.maxWidth < 340;
+                  return Row(
                     children: [
-                      _buildDot(Colors.red.shade400),
-                      const SizedBox(width: 4),
-                      _buildDot(Colors.amber.shade400),
-                      const SizedBox(width: 4),
-                      _buildDot(Colors.green.shade400),
-                    ],
-                  ),
-                  const SizedBox(width: 12),
-                  // Browser URL Address Bar
-                  Expanded(
-                    flex: 3,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.grey.shade800,
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: Row(
+                      // Window Control Buttons Mockup
+                      Row(
                         children: [
-                          Icon(
-                            result.sslValid ? Icons.lock : Icons.lock_open,
-                            size: 14,
-                            color: result.sslValid
-                                ? Colors.greenAccent
-                                : Colors.orangeAccent,
-                          ),
-                          const SizedBox(width: 6),
-                          Expanded(
-                            child: Text(
-                              result.url,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 12,
-                                fontFamily: 'monospace',
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  // Long translated badges shrink instead of pushing the URL out.
-                  Flexible(
-                    flex: 2,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.teal.shade900,
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: Colors.teal.shade400),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          const Icon(
-                            Icons.verified_user,
-                            size: 12,
-                            color: Colors.tealAccent,
-                          ),
+                          _buildDot(Colors.red.shade400),
                           const SizedBox(width: 4),
-                          Flexible(
-                            child: Text(
-                              l10n.labelDomSandboxedBadge,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.tealAccent,
-                              ),
-                            ),
-                          ),
+                          _buildDot(Colors.amber.shade400),
+                          const SizedBox(width: 4),
+                          _buildDot(Colors.green.shade400),
                         ],
                       ),
-                    ),
-                  ),
-                  const SizedBox(width: 4),
-                  Tooltip(
-                    message: _expanded
-                        ? l10n.tooltipSandboxHidePreview
-                        : l10n.tooltipSandboxShowPreview,
-                    child: Icon(
-                      _expanded ? Icons.expand_less : Icons.expand_more,
-                      color: Colors.white70,
-                      size: 20,
-                    ),
-                  ),
-                ],
+                      const SizedBox(width: 12),
+                      // Browser URL Address Bar
+                      Expanded(
+                        flex: 3,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 4,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.grey.shade800,
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(
+                                result.sslValid ? Icons.lock : Icons.lock_open,
+                                size: 14,
+                                color: result.sslValid
+                                    ? Colors.greenAccent
+                                    : Colors.orangeAccent,
+                              ),
+                              const SizedBox(width: 6),
+                              Expanded(
+                                child: Text(
+                                  result.url,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: Colors.white,
+                                    fontSize: 12,
+                                    fontFamily: 'monospace',
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      // Narrow phones: the word would be cut ("SANDBO…"), so show
+                      // only the shield, with the word as a tooltip.
+                      if (compactBadge)
+                        Tooltip(
+                          message: l10n.labelDomSandboxedBadge,
+                          child: Container(
+                            padding: const EdgeInsets.all(4),
+                            decoration: BoxDecoration(
+                              color: Colors.teal.shade900,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: Colors.teal.shade400),
+                            ),
+                            child: const Icon(
+                              Icons.verified_user,
+                              size: 14,
+                              color: Colors.tealAccent,
+                            ),
+                          ),
+                        )
+                      else
+                        Flexible(
+                          flex: 2,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.teal.shade900,
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(color: Colors.teal.shade400),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(
+                                  Icons.verified_user,
+                                  size: 12,
+                                  color: Colors.tealAccent,
+                                ),
+                                const SizedBox(width: 4),
+                                Flexible(
+                                  child: Text(
+                                    l10n.labelDomSandboxedBadge,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 10,
+                                      fontWeight: FontWeight.bold,
+                                      color: Colors.tealAccent,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      const SizedBox(width: 4),
+                      Tooltip(
+                        message: _expanded
+                            ? l10n.tooltipSandboxHidePreview
+                            : l10n.tooltipSandboxShowPreview,
+                        child: Icon(
+                          _expanded ? Icons.expand_less : Icons.expand_more,
+                          color: Colors.white70,
+                          size: 20,
+                        ),
+                      ),
+                    ],
+                  );
+                },
               ),
             ),
           ),

@@ -662,4 +662,147 @@ void main() {
       expect(result.message.args['characters'], isNot(contains('looks like')));
     });
   });
+
+  group('UrlSafetyService user-info and port tricks', () {
+    late UrlSafetyService service;
+
+    setUp(() => service = UrlSafetyService());
+
+    test('flags a site name hidden before @', () async {
+      final result = await service.checkSuspiciousPatterns(
+        'https://paypal.com@example.net/login',
+      );
+      expect(result.passed, isFalse);
+      expect(result.message.key, AppMessageKey.patternDetected);
+      expect(
+        result.message.args['patterns'],
+        contains(AppMessageKey.patternUserInfo.name),
+      );
+    });
+
+    test('flags a user:password@ link', () async {
+      final result = await service.checkSuspiciousPatterns(
+        'https://user:pw@example.com/',
+      );
+      expect(
+        result.message.args['patterns'],
+        contains(AppMessageKey.patternUserInfo.name),
+      );
+    });
+
+    test('an @ in the path is not a trick', () async {
+      final result = await service.checkSuspiciousPatterns(
+        'https://example.com/people/@someone',
+      );
+      expect(result.passed, isTrue);
+    });
+
+    test('flags an unusual port', () async {
+      final result = await service.checkSuspiciousPatterns(
+        'https://example.com:8443/pay',
+      );
+      expect(
+        result.message.args['patterns'],
+        contains(AppMessageKey.patternUnusualPort.name),
+      );
+    });
+
+    test('the normal web ports pass', () async {
+      expect(
+        (await service.checkSuspiciousPatterns('https://example.com:443/'))
+            .passed,
+        isTrue,
+      );
+      expect(
+        (await service.checkSuspiciousPatterns('http://example.com:80/'))
+            .passed,
+        isTrue,
+      );
+    });
+
+    test('rawHostOf returns the real host', () {
+      expect(
+        UrlSafetyService.rawHostOf('https://paypal.com@example.net/login'),
+        'example.net',
+      );
+      expect(
+        UrlSafetyService.rawHostOf('https://u:p@аpple.com:8080/x'),
+        'аpple.com',
+      );
+      expect(
+        UrlSafetyService.rawHostOf('https://example.com?q=1'),
+        'example.com',
+      );
+      expect(UrlSafetyService.rawHostOf('https://[::1]:443/'), '[::1]');
+      expect(
+        UrlSafetyService.rawHostOf(r'https://example.com\@evil.example'),
+        'example.com',
+      );
+    });
+
+    test('lookalike host behind user-info is found', () async {
+      final result = await service.checkHomographAttacks(
+        'https://user:x@аpple.com/',
+      );
+      expect(result.passed, isFalse);
+    });
+  });
+
+  group('UrlSafetyService punycode', () {
+    late UrlSafetyService service;
+
+    setUp(() => service = UrlSafetyService());
+
+    test('decodes xn-- and flags the hidden lookalike', () async {
+      final result = await service.checkHomographAttacks(
+        'https://xn--pple-43d.com/login',
+      );
+      expect(result.passed, isFalse);
+      expect(result.message.key, AppMessageKey.homographLookalikes);
+      expect(result.message.args['characters'], contains('→ a'));
+    });
+
+    test(
+      'mixed alphabets with no known lookalike show the decoded address',
+      () async {
+        // xn--abc-xdd is abcж (Latin + Cyrillic, ж has no Latin lookalike).
+        final result = await service.checkHomographAttacks(
+          'https://xn--abc-xdd.com',
+        );
+        expect(result.passed, isFalse);
+        expect(result.message.key, AppMessageKey.homographPunycode);
+        expect(result.message.args['host'], 'abcж.com');
+      },
+    );
+
+    test('a single-script international name passes', () async {
+      // xn--h2brj9c is भारत (Devanagari only).
+      final result = await service.checkHomographAttacks(
+        'https://xn--h2brj9c.com/',
+      );
+      expect(result.passed, isTrue);
+    });
+
+    test('broken punycode fails safely', () async {
+      final result = await service.checkHomographAttacks(
+        r'https://xn--ab$.com',
+      );
+      expect(result.passed, isFalse);
+      expect(result.message.key, AppMessageKey.homographPunycodeInvalid);
+    });
+  });
+
+  group('UrlSafetyService.runAllChecks', () {
+    test('returns all ten checks in the fixed order', () async {
+      SharedPreferences.setMockInitialValues({});
+      FlutterSecureStorage.setMockInitialValues({});
+      final service = UrlSafetyService(
+        httpClient: MockClient((_) async => http.Response('', 200)),
+      );
+      final results = await service.runAllChecks('https://example.com');
+      expect(results, hasLength(10));
+      expect(results[2].checkName.key, AppMessageKey.checkNamePattern);
+      expect(results[4].checkName.key, AppMessageKey.checkNameHomograph);
+    });
+  });
 }

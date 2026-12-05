@@ -915,9 +915,6 @@ class AppLocalizationsSa extends AppLocalizations {
   }
 
   @override
-  String get bodySafetyNoIssues => 'न कोऽपि दोषः प्राप्तः';
-
-  @override
   String get helpSafetyTrustSource =>
       'यदि स्रोतः विश्वस्तः तर्हि एव उद्घाट्यताम्';
 
@@ -1777,6 +1774,28 @@ class AppLocalizationsSa extends AppLocalizations {
 
   @override
   String get labelPatternManySubdomains => 'बहूनि उपक्षेत्राणि';
+
+  @override
+  String get labelPatternUserInfo => '@ सत्यजालस्थानं गूहति';
+
+  @override
+  String get labelPatternUnusualPort => 'असामान्य-पोर्ट्';
+
+  @override
+  String bodyHomographPunycode(String host) {
+    return 'गूढाः समरूप-वर्णाः। अस्य सङ्केतस्य वास्तविकं रूपम्: $host';
+  }
+
+  @override
+  String get bodyHomographPunycodeInvalid =>
+      'अयं जालसङ्केतः पठितुम् अशक्ये रूपे सङ्केतितः';
+
+  @override
+  String get titleSafetyCheckDetails => 'परीक्षा-विवरणम्';
+
+  @override
+  String get bodyResultBrokenLink =>
+      'अयम् अनुबन्धः भग्नः; परीक्षितुम् उद्घाटयितुं वा न शक्यते।';
 
   @override
   String get bodyShortenerPossibleShortDomain =>
@@ -2830,7 +2849,7 @@ class AppLocalizationsSa extends AppLocalizations {
   String get bodyOnboardingSlide1Bullet1 => 'प्रोटोकॉल-कूटडोमेन-कवचम्';
 
   @override
-  String get bodyOnboardingSlide1Bullet2 => 'टीएलडी-एन्ट्रोपी-पोर्ट-परीक्षणम्';
+  String get bodyOnboardingSlide1Bullet2 => 'समरूप-@-पोर्ट-परीक्षणानि';
 
   @override
   String get bodyOnboardingSlide1Bullet3 => 'गोप्यपरीक्षणं सुरक्षितअन्वेषणं च';

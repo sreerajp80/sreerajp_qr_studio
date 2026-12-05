@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 import 'package:permission_handler/permission_handler.dart';
 import 'package:provider/provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sreerajp_qr_studio/core/logging/app_logger.dart';
 import 'package:sreerajp_qr_studio/l10n/app_message_text.dart';
 import 'package:sreerajp_qr_studio/l10n/gen/app_localizations.dart';
 import 'package:sreerajp_qr_studio/models/air_qr_progress.dart';
@@ -323,7 +324,17 @@ class _AirQrScreenState extends State<AirQrScreen> with WidgetsBindingObserver {
                             ),
                             tooltip: l10n.tooltipToggleFlash,
                             onPressed: () async {
-                              await controller?.toggleTorch();
+                              try {
+                                await controller?.toggleTorch();
+                              } catch (e, st) {
+                                AppLogger.error(
+                                  'Error toggling torch',
+                                  error: e,
+                                  stackTrace: st,
+                                );
+                                return;
+                              }
+                              if (!mounted) return;
                               setState(() => _isTorchOn = !_isTorchOn);
                             },
                           ),
@@ -336,7 +347,17 @@ class _AirQrScreenState extends State<AirQrScreen> with WidgetsBindingObserver {
                             ),
                             tooltip: l10n.tooltipSwitchCamera,
                             onPressed: () async {
-                              await controller?.switchCamera();
+                              try {
+                                await controller?.switchCamera();
+                              } catch (e, st) {
+                                AppLogger.error(
+                                  'Error switching camera',
+                                  error: e,
+                                  stackTrace: st,
+                                );
+                                return;
+                              }
+                              if (!mounted) return;
                               setState(() => _isFrontCamera = !_isFrontCamera);
                             },
                           ),

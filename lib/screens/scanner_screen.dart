@@ -960,6 +960,7 @@ class _ScannerScreenState extends State<ScannerScreen>
   Future<void> _switchCamera() async {
     try {
       await controller?.switchCamera();
+      if (!mounted) return;
       setState(() {
         _isFrontCamera = !_isFrontCamera;
       });

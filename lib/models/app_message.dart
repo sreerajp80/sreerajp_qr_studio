@@ -45,6 +45,8 @@ enum AppMessageKey {
   patternPhishingKeywords,
   patternDataUri,
   patternManySubdomains,
+  patternUserInfo,
+  patternUnusualPort,
 
   // --- URL shorteners ---
   shortenerKnown,
@@ -61,6 +63,8 @@ enum AppMessageKey {
   homographMixedScripts,
   homographNone,
   homographUnavailable,
+  homographPunycode,
+  homographPunycodeInvalid,
 
   // --- Google Safe Browsing ---
   maliciousSkippedNoKey,
