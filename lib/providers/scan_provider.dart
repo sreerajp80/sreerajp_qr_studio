@@ -169,23 +169,9 @@ class ScanProvider extends ChangeNotifier {
   bool get activeProbingEnabled => _activeProbingEnabled;
   List<SafetyCheckResult> get safetyChecks => List.unmodifiable(_safetyChecks);
 
-  /// Message keys that mean a check could not finish because the network or
-  /// the remote server was unavailable. Used to offer a re-check button.
-  static const Set<AppMessageKey> _networkErrorKeys = {
-    AppMessageKey.sslUnverifiable,
-    AppMessageKey.sslCheckFailed,
-    AppMessageKey.redirectUnavailable,
-    AppMessageKey.patternUnavailable,
-    AppMessageKey.shortenerUnavailable,
-    AppMessageKey.shortenerOfflineHeuristics,
-    AppMessageKey.homographUnavailable,
-    AppMessageKey.maliciousUnavailable,
-    AppMessageKey.maliciousApiError,
-    AppMessageKey.maliciousRateLimited,
-  };
-
-  bool get hasNetworkError =>
-      _safetyChecks.any((c) => _networkErrorKeys.contains(c.message.key));
+  /// Whether a check could not finish because the network or a remote
+  /// service was unavailable. Used to offer a re-check button.
+  bool get hasNetworkError => _safetyChecks.any((c) => c.isInconclusive);
 
   void setScanResult(
     String result,
@@ -247,34 +233,50 @@ class ScanProvider extends ChangeNotifier {
   static bool _looksLikeWebLink(String text) =>
       RegExp(r'^\s*https?://', caseSensitive: false).hasMatch(text);
 
-  Future<void> checkUrlSafety(String url) async {
-    if (!_isUrl) return;
+  /// Safety score for the current scan, 0 (dangerous) to 100 (safe), from
+  /// [UrlSafetyService.safetyScoreOf]. 100 when there are no checks yet or
+  /// the code is not a link.
+  int get currentSafetyScore {
+    if (!_isUrl) return 100;
+    return UrlSafetyService.safetyScoreOf(_safetyChecks);
+  }
+
+  /// Runs the link safety checks for the current scan.
+  ///
+  /// Returns the safety score when the checks finish, `0` when they fail with
+  /// an error, or `null` when the code is not a link or a newer scan took over
+  /// before they finished.
+  Future<int?> checkUrlSafety(String url) async {
+    if (!_isUrl) return null;
 
     final generation = _scanGeneration;
     _isLoading = true;
     _safetyChecks = [];
     _domSandboxResult = null;
     final activeProbing = await _urlSafetyService.isActiveProbingEnabled();
-    if (generation != _scanGeneration) return;
+    if (generation != _scanGeneration) return null;
     _activeProbingEnabled = activeProbing;
     notifyListeners();
 
+    int? score;
     try {
       final checks = await _urlSafetyService.runAllChecks(url);
-      if (generation != _scanGeneration) return;
+      if (generation != _scanGeneration) return null;
       final sandbox = await _domSandboxService.analyzeAndRender(
         url,
         activeProbing: activeProbing,
       );
-      if (generation != _scanGeneration) return;
+      if (generation != _scanGeneration) return null;
 
       _safetyChecks = checks;
       _domSandboxResult = sandbox;
       final failedChecks = checks.where((check) => !check.passed).length;
       _isSafeUrl = failedChecks == 0 && sandbox.isSafe;
+      score = currentSafetyScore;
     } catch (e, st) {
-      if (generation != _scanGeneration) return;
+      if (generation != _scanGeneration) return null;
       _isSafeUrl = false;
+      score = 0;
       AppLogger.error('Error checking URL safety', error: e, stackTrace: st);
     } finally {
       // A newer scan owns the loading flag; leave it alone.
@@ -283,6 +285,7 @@ class ScanProvider extends ChangeNotifier {
         notifyListeners();
       }
     }
+    return score;
   }
 
   /// Unlocks the encrypted / StegoQR payload using biometric authentication and a passphrase/code.
@@ -377,11 +380,7 @@ class ScanProvider extends ChangeNotifier {
       category = 'barcode';
     }
 
-    int score = 100;
-    if (_isUrl && _safetyChecks.isNotEmpty) {
-      final passedCount = _safetyChecks.where((c) => c.passed).length;
-      score = ((passedCount / _safetyChecks.length) * 100).round();
-    }
+    final score = currentSafetyScore;
 
     return ScanRecord(
       id: '${DateTime.now().millisecondsSinceEpoch}',

@@ -78,6 +78,18 @@ class UrlSafetyService {
     ]);
   }
 
+  /// Safety score from 0 (dangerous) to 100 (safe): the share of checks that
+  /// passed, out of the checks that really ran. Skipped checks and checks
+  /// that could not finish ([SafetyCheckResult.isInconclusive]) are left out,
+  /// so they neither water down a real failure nor make a safe link look
+  /// risky. Returns 100 when no check could run: unknown is not risky.
+  static int safetyScoreOf(List<SafetyCheckResult> checks) {
+    final counted = checks.where((c) => !c.skipped && !c.isInconclusive);
+    if (counted.isEmpty) return 100;
+    final passed = counted.where((c) => c.passed).length;
+    return ((passed / counted.length) * 100).round();
+  }
+
   /// The authority part of [url] as written (`user@host:port`), without
   /// percent-encoding. Empty when the text has no `://`.
   static String rawAuthorityOf(String url) {

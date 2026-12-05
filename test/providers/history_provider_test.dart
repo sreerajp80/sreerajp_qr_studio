@@ -149,5 +149,25 @@ void main() {
       expect(provider.favoritesCount, 1);
       expect(provider.records.first.isFavorite, true);
     });
+
+    test('updateSafetyScore saves the finished link check result', () async {
+      final record = ScanRecord(
+        id: 'p-safe',
+        timestamp: DateTime.now(),
+        rawContent: 'https://xn--pple-43d.com/login',
+        barcodeFormat: 'url',
+        category: 'url',
+        metadata: const {'isStego': false, 'isSafeUrl': true},
+      );
+      await provider.addScanRecord(record);
+      expect(provider.records.single.safetyScore, 100);
+
+      await provider.updateSafetyScore(record, 40, false);
+
+      final updated = provider.records.single;
+      expect(updated.safetyScore, 40);
+      expect(updated.metadata?['isSafeUrl'], false);
+      expect(updated.metadata?['isStego'], false);
+    });
   });
 }

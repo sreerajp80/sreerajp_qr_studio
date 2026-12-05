@@ -5943,5 +5943,98 @@
   "helpGuideSmartPayloadsOtherBullet7": "ID card (US or Canadian driving licence): see the name, dates and address. The number stays hidden until you tap Show. ID cards are never saved to history.",
   "@helpGuideSmartPayloadsOtherBullet7": {
     "description": "Smart actions guide: what the ID card result shows, and that it is not saved to history"
+  },
+  "labelHistoryTypeUrl": "Link",
+  "@labelHistoryTypeUrl": {
+    "description": "History row: type name of a scanned web link (singular)"
+  },
+  "labelHistoryTypeWifi": "Wi-Fi",
+  "@labelHistoryTypeWifi": {
+    "description": "History row: type name of a scanned Wi-Fi code"
+  },
+  "labelHistoryTypeContact": "Contact",
+  "@labelHistoryTypeContact": {
+    "description": "History row: type name of a scanned contact card"
+  },
+  "labelHistoryTypeGeo": "Location",
+  "@labelHistoryTypeGeo": {
+    "description": "History row: type name of a scanned map location"
+  },
+  "labelHistoryTypeCalendar": "Calendar event",
+  "@labelHistoryTypeCalendar": {
+    "description": "History row: type name of a scanned calendar event"
+  },
+  "labelHistoryTypePayment": "Payment",
+  "@labelHistoryTypePayment": {
+    "description": "History row: type name of a scanned payment code (UPI, SEPA, crypto)"
+  },
+  "labelHistoryTypeTotp": "2FA code",
+  "@labelHistoryTypeTotp": {
+    "description": "History row: type name of a scanned two-factor (TOTP) setup code"
+  },
+  "labelHistoryTypeEmail": "Email",
+  "@labelHistoryTypeEmail": {
+    "description": "History row: type name of a scanned email address or message"
+  },
+  "labelHistoryTypePhone": "Phone",
+  "@labelHistoryTypePhone": {
+    "description": "History row: type name of a scanned phone number"
+  },
+  "labelHistoryTypeSms": "SMS",
+  "@labelHistoryTypeSms": {
+    "description": "History row: type name of a scanned SMS code"
+  },
+  "labelHistoryTypeAppLink": "App link",
+  "@labelHistoryTypeAppLink": {
+    "description": "History row: type name of a scanned app or store link"
+  },
+  "labelHistoryTypeProduct": "Product",
+  "@labelHistoryTypeProduct": {
+    "description": "History row: type name of a scanned product barcode (EAN/UPC)"
+  },
+  "labelHistoryTypeIsbn": "Book (ISBN)",
+  "@labelHistoryTypeIsbn": {
+    "description": "History row: type name of a scanned book ISBN barcode"
+  },
+  "labelHistoryTypeIdCard": "ID card",
+  "@labelHistoryTypeIdCard": {
+    "description": "History row: type name of a scanned ID card"
+  },
+  "labelHistoryTypeBarcode": "Barcode",
+  "@labelHistoryTypeBarcode": {
+    "description": "History row: type name of a plain barcode"
+  },
+  "labelHistoryTypeText": "Text",
+  "@labelHistoryTypeText": {
+    "description": "History row: type name of plain scanned text"
+  },
+  "labelHistoryToday": "Today",
+  "@labelHistoryToday": {
+    "description": "History list: header above the scans made today"
+  },
+  "labelHistoryYesterday": "Yesterday",
+  "@labelHistoryYesterday": {
+    "description": "History list: header above the scans made yesterday"
+  },
+  "labelHistoryStarredCount": "{count} starred",
+  "@labelHistoryStarredCount": {
+    "description": "History screen: how many scans are starred, next to a star icon",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "bodyHistoryRowMeta": "{type} · {time}",
+  "@bodyHistoryRowMeta": {
+    "description": "History row second line: the type name of the scan, then the time it was scanned",
+    "placeholders": {
+      "type": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
   }
 }

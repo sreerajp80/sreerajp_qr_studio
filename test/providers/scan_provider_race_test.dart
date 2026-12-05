@@ -82,6 +82,112 @@ void main() {
     });
   });
 
+  group('ScanProvider checkUrlSafety score', () {
+    test('returns the share of checks that passed', () async {
+      final safety = _ControlledSafetyService();
+      final provider = ScanProvider(urlSafetyService: safety);
+      const link = 'https://a.example/';
+
+      provider.setScanResult(link, CodeContentType.url);
+      final check = provider.checkUrlSafety(link);
+      await Future<void>.delayed(Duration.zero);
+      safety.pending[link]!.complete([
+        _result(passed: true),
+        _result(passed: false),
+      ]);
+
+      expect(await check, 50);
+      expect(provider.currentSafetyScore, 50);
+      expect(provider.createScanRecord()!.safetyScore, 50);
+      provider.dispose();
+    });
+
+    test('a check that could not finish does not lower the score', () async {
+      final safety = _ControlledSafetyService();
+      final provider = ScanProvider(urlSafetyService: safety);
+      const link = 'https://a.example/';
+
+      provider.setScanResult(link, CodeContentType.url);
+      final check = provider.checkUrlSafety(link);
+      await Future<void>.delayed(Duration.zero);
+      safety.pending[link]!.complete([
+        _result(passed: true),
+        const SafetyCheckResult(
+          checkName: AppMessage(AppMessageKey.checkNameRedirect),
+          passed: false,
+          message: AppMessage(AppMessageKey.redirectUnavailable),
+        ),
+      ]);
+
+      expect(await check, 100);
+      expect(provider.hasNetworkError, isTrue);
+      provider.dispose();
+    });
+
+    test('the re-check button also covers VirusTotal errors', () async {
+      final safety = _ControlledSafetyService();
+      final provider = ScanProvider(urlSafetyService: safety);
+      const link = 'https://a.example/';
+
+      provider.setScanResult(link, CodeContentType.url);
+      final check = provider.checkUrlSafety(link);
+      await Future<void>.delayed(Duration.zero);
+      safety.pending[link]!.complete([
+        _result(passed: true),
+        const SafetyCheckResult(
+          checkName: AppMessage(AppMessageKey.checkNameVirusTotal),
+          passed: false,
+          message: AppMessage(AppMessageKey.virusTotalUnavailable),
+        ),
+      ]);
+      await check;
+
+      expect(provider.hasNetworkError, isTrue);
+      provider.dispose();
+    });
+
+    test('returns null when a newer scan took over', () async {
+      final safety = _ControlledSafetyService();
+      final provider = ScanProvider(urlSafetyService: safety);
+      const link = 'https://a.example/';
+
+      provider.setScanResult(link, CodeContentType.url);
+      final check = provider.checkUrlSafety(link);
+      await Future<void>.delayed(Duration.zero);
+      provider.clearScan();
+      safety.pending[link]!.complete([_result(passed: false)]);
+
+      expect(await check, isNull);
+      provider.dispose();
+    });
+
+    test('returns 0 when the checks fail with an error', () async {
+      final safety = _ControlledSafetyService();
+      final provider = ScanProvider(urlSafetyService: safety);
+      const link = 'https://a.example/';
+
+      provider.setScanResult(link, CodeContentType.url);
+      final check = provider.checkUrlSafety(link);
+      await Future<void>.delayed(Duration.zero);
+      safety.pending[link]!.completeError(Exception('offline'));
+
+      expect(await check, 0);
+      expect(provider.isSafeUrl, isFalse);
+      provider.dispose();
+    });
+
+    test('returns null for text that is not a link', () async {
+      final provider = ScanProvider(
+        urlSafetyService: _ControlledSafetyService(),
+      );
+      provider.setScanResult('Hello', CodeContentType.text);
+
+      expect(await provider.checkUrlSafety('Hello'), isNull);
+      expect(provider.currentSafetyScore, 100);
+      provider.dispose();
+    });
+  });
+
   group('ScanProvider link detection', () {
     late ScanProvider provider;
 

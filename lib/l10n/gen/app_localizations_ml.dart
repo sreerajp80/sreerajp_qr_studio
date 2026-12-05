@@ -4697,4 +4697,68 @@ class AppLocalizationsMl extends AppLocalizations {
   @override
   String get helpGuideSmartPayloadsOtherBullet7 =>
       'തിരിച്ചറിയൽ കാർഡ് (യുഎസ് അല്ലെങ്കിൽ കാനഡ ഡ്രൈവിംഗ് ലൈസൻസ്): പേര്, തീയതികൾ, വിലാസം എന്നിവ കാണാം. \'കാണിക്കുക\' അമർത്തുന്നതുവരെ നമ്പർ മറച്ചുവയ്ക്കും. തിരിച്ചറിയൽ കാർഡുകൾ ഒരിക്കലും നാൾവഴിയിൽ സൂക്ഷിക്കില്ല.';
+
+  @override
+  String get labelHistoryTypeUrl => 'ലിങ്ക്';
+
+  @override
+  String get labelHistoryTypeWifi => 'വൈ-ഫൈ';
+
+  @override
+  String get labelHistoryTypeContact => 'കോൺടാക്റ്റ്';
+
+  @override
+  String get labelHistoryTypeGeo => 'സ്ഥലം';
+
+  @override
+  String get labelHistoryTypeCalendar => 'കലണ്ടർ ഇവന്റ്';
+
+  @override
+  String get labelHistoryTypePayment => 'പണമിടപാട്';
+
+  @override
+  String get labelHistoryTypeTotp => '2FA കോഡ്';
+
+  @override
+  String get labelHistoryTypeEmail => 'ഇമെയിൽ';
+
+  @override
+  String get labelHistoryTypePhone => 'ഫോൺ';
+
+  @override
+  String get labelHistoryTypeSms => 'എസ്എംഎസ്';
+
+  @override
+  String get labelHistoryTypeAppLink => 'ആപ്പ് ലിങ്ക്';
+
+  @override
+  String get labelHistoryTypeProduct => 'ഉൽപ്പന്നം';
+
+  @override
+  String get labelHistoryTypeIsbn => 'പുസ്തകം (ISBN)';
+
+  @override
+  String get labelHistoryTypeIdCard => 'തിരിച്ചറിയൽ കാർഡ്';
+
+  @override
+  String get labelHistoryTypeBarcode => 'ബാർകോഡ്';
+
+  @override
+  String get labelHistoryTypeText => 'വാചകം';
+
+  @override
+  String get labelHistoryToday => 'ഇന്ന്';
+
+  @override
+  String get labelHistoryYesterday => 'ഇന്നലെ';
+
+  @override
+  String labelHistoryStarredCount(int count) {
+    return '$count നക്ഷത്രമിട്ടവ';
+  }
+
+  @override
+  String bodyHistoryRowMeta(String type, String time) {
+    return '$type · $time';
+  }
 }

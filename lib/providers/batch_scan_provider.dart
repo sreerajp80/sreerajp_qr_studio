@@ -119,9 +119,7 @@ class BatchScanProvider extends ChangeNotifier {
       final checks = await _urlSafetyService.runAllChecks(url);
       final failedChecks = checks.where((c) => !c.passed).length;
       final isSafe = failedChecks == 0;
-      final score = checks.isNotEmpty
-          ? (((checks.length - failedChecks) / checks.length) * 100).round()
-          : 100;
+      final score = UrlSafetyService.safetyScoreOf(checks);
 
       final index = _batchItems.indexWhere((i) => i.id == itemId);
       if (index != -1) {

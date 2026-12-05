@@ -1,5 +1,7 @@
+import 'package:intl/intl.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:provider/provider.dart';
+import 'package:sreerajp_qr_studio/l10n/formatting_locale.dart';
 import 'package:sreerajp_qr_studio/l10n/gen/app_localizations.dart';
 import 'package:sreerajp_qr_studio/models/scan_record.dart';
 import 'package:sreerajp_qr_studio/providers/history_provider.dart';
@@ -80,6 +82,20 @@ class _HistoryScreenState extends State<HistoryScreen> {
         ],
       ),
     );
+  }
+
+  static bool _isSameDay(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
+
+  /// "Today", "Yesterday", or the date in the reader's own locale.
+  String _dayLabel(AppLocalizations l10n, DateTime day) {
+    final now = DateTime.now();
+    if (_isSameDay(day, now)) return l10n.labelHistoryToday;
+    final yesterday = DateTime(now.year, now.month, now.day - 1);
+    if (_isSameDay(day, yesterday)) return l10n.labelHistoryYesterday;
+    // intl has no Sanskrit date data; fall back so the list never throws.
+    final locale = formattingLocale(Locale(l10n.localeName));
+    return DateFormat.yMMMd(locale).format(day);
   }
 
   @override
@@ -260,12 +276,25 @@ class _HistoryScreenState extends State<HistoryScreen> {
                       ),
                     ),
                     if (historyProvider.favoritesCount > 0)
-                      Text(
-                        '⭐ ${historyProvider.favoritesCount} Starred',
-                        style: theme.textTheme.labelMedium?.copyWith(
-                          color: Colors.amber.shade800,
-                          fontWeight: FontWeight.bold,
-                        ),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.star,
+                            size: 16,
+                            color: Colors.amber.shade800,
+                          ),
+                          const SizedBox(width: 4),
+                          Text(
+                            l10n.labelHistoryStarredCount(
+                              historyProvider.favoritesCount,
+                            ),
+                            style: theme.textTheme.labelMedium?.copyWith(
+                              color: Colors.amber.shade800,
+                              fontWeight: FontWeight.bold,
+                            ),
+                          ),
+                        ],
                       ),
                   ],
                 ),
@@ -343,22 +372,65 @@ class _HistoryScreenState extends State<HistoryScreen> {
                         child: ListView.builder(
                           itemCount: historyProvider.records.length,
                           itemBuilder: (context, index) {
-                            final record = historyProvider.records[index];
-                            return HistoryCard(
-                              record: record,
-                              onTap: () => _showDetailSheet(context, record),
-                              onToggleFavorite: () =>
-                                  historyProvider.toggleFavorite(record.id),
-                              onEditNotes: () =>
-                                  _showDetailSheet(context, record),
-                              onDelete: () =>
-                                  historyProvider.deleteRecord(record.id),
+                            final records = historyProvider.records;
+                            final record = records[index];
+                            final showHeader =
+                                index == 0 ||
+                                !_isSameDay(
+                                  records[index - 1].timestamp,
+                                  record.timestamp,
+                                );
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                if (showHeader)
+                                  _DayHeader(
+                                    label: _dayLabel(l10n, record.timestamp),
+                                  ),
+                                HistoryCard(
+                                  record: record,
+                                  onTap: () =>
+                                      _showDetailSheet(context, record),
+                                  onToggleFavorite: () =>
+                                      historyProvider.toggleFavorite(record.id),
+                                  onEditNotes: () =>
+                                      _showDetailSheet(context, record),
+                                  onDelete: () =>
+                                      historyProvider.deleteRecord(record.id),
+                                ),
+                                const Divider(height: 1, indent: 68),
+                              ],
                             );
                           },
                         ),
                       ),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Small header above the scans of one day in the History list.
+class _DayHeader extends StatelessWidget {
+  final String label;
+  const _DayHeader({required this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 4),
+      child: Semantics(
+        header: true,
+        child: Text(
+          label,
+          style: theme.textTheme.labelLarge?.copyWith(
+            color: theme.colorScheme.primary,
+            fontWeight: FontWeight.bold,
           ),
         ),
       ),

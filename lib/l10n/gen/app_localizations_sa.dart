@@ -4642,4 +4642,68 @@ class AppLocalizationsSa extends AppLocalizations {
   @override
   String get helpGuideSmartPayloadsOtherBullet7 =>
       'परिचयपत्रम् (अमेरिका-कनाडा-देशयोः वाहनचालन-अनुज्ञापत्रम्): नाम, दिनाङ्काः, निवासस्थानं च दृश्यन्ते। \'दर्शयतु\' इति स्पृष्टपर्यन्तं सङ्ख्या गुप्ता तिष्ठति। परिचयपत्राणि इतिवृत्ते कदापि न रक्ष्यन्ते।';
+
+  @override
+  String get labelHistoryTypeUrl => 'सङ्केतः';
+
+  @override
+  String get labelHistoryTypeWifi => 'वै-फाई';
+
+  @override
+  String get labelHistoryTypeContact => 'सम्पर्कः';
+
+  @override
+  String get labelHistoryTypeGeo => 'स्थानम्';
+
+  @override
+  String get labelHistoryTypeCalendar => 'दिनदर्शिका-घटना';
+
+  @override
+  String get labelHistoryTypePayment => 'धनप्रेषणम्';
+
+  @override
+  String get labelHistoryTypeTotp => 'द्विघटक-सङ्केतः';
+
+  @override
+  String get labelHistoryTypeEmail => 'विद्युत्पत्रम्';
+
+  @override
+  String get labelHistoryTypePhone => 'दूरवाणी';
+
+  @override
+  String get labelHistoryTypeSms => 'लघुसन्देशः';
+
+  @override
+  String get labelHistoryTypeAppLink => 'अनुप्रयोगसेतुः';
+
+  @override
+  String get labelHistoryTypeProduct => 'उत्पादः';
+
+  @override
+  String get labelHistoryTypeIsbn => 'पुस्तकम् (ISBN)';
+
+  @override
+  String get labelHistoryTypeIdCard => 'परिचयपत्रम्';
+
+  @override
+  String get labelHistoryTypeBarcode => 'दण्डसङ्केतः';
+
+  @override
+  String get labelHistoryTypeText => 'लेखः';
+
+  @override
+  String get labelHistoryToday => 'अद्य';
+
+  @override
+  String get labelHistoryYesterday => 'ह्यः';
+
+  @override
+  String labelHistoryStarredCount(int count) {
+    return '$count तारकाङ्कितानि';
+  }
+
+  @override
+  String bodyHistoryRowMeta(String type, String time) {
+    return '$type · $time';
+  }
 }

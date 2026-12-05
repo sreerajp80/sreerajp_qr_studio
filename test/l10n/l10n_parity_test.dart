@@ -114,6 +114,7 @@ void main() {
       'ml': {
         'labelPercentValue',
         'bodyHistoryTimestamp',
+        'bodyHistoryRowMeta',
         'labelHistoryScoreBadge',
         'labelAirQrFps',
         'labelScanZoomValue',
@@ -135,6 +136,7 @@ void main() {
       'sa': {
         'labelPercentValue',
         'bodyHistoryTimestamp',
+        'bodyHistoryRowMeta',
         'labelHistoryScoreBadge',
         'labelAirQrFps',
         'labelScanZoomValue',

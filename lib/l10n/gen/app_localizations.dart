@@ -8131,6 +8131,126 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'ID card (US or Canadian driving licence): see the name, dates and address. The number stays hidden until you tap Show. ID cards are never saved to history.'**
   String get helpGuideSmartPayloadsOtherBullet7;
+
+  /// History row: type name of a scanned web link (singular)
+  ///
+  /// In en, this message translates to:
+  /// **'Link'**
+  String get labelHistoryTypeUrl;
+
+  /// History row: type name of a scanned Wi-Fi code
+  ///
+  /// In en, this message translates to:
+  /// **'Wi-Fi'**
+  String get labelHistoryTypeWifi;
+
+  /// History row: type name of a scanned contact card
+  ///
+  /// In en, this message translates to:
+  /// **'Contact'**
+  String get labelHistoryTypeContact;
+
+  /// History row: type name of a scanned map location
+  ///
+  /// In en, this message translates to:
+  /// **'Location'**
+  String get labelHistoryTypeGeo;
+
+  /// History row: type name of a scanned calendar event
+  ///
+  /// In en, this message translates to:
+  /// **'Calendar event'**
+  String get labelHistoryTypeCalendar;
+
+  /// History row: type name of a scanned payment code (UPI, SEPA, crypto)
+  ///
+  /// In en, this message translates to:
+  /// **'Payment'**
+  String get labelHistoryTypePayment;
+
+  /// History row: type name of a scanned two-factor (TOTP) setup code
+  ///
+  /// In en, this message translates to:
+  /// **'2FA code'**
+  String get labelHistoryTypeTotp;
+
+  /// History row: type name of a scanned email address or message
+  ///
+  /// In en, this message translates to:
+  /// **'Email'**
+  String get labelHistoryTypeEmail;
+
+  /// History row: type name of a scanned phone number
+  ///
+  /// In en, this message translates to:
+  /// **'Phone'**
+  String get labelHistoryTypePhone;
+
+  /// History row: type name of a scanned SMS code
+  ///
+  /// In en, this message translates to:
+  /// **'SMS'**
+  String get labelHistoryTypeSms;
+
+  /// History row: type name of a scanned app or store link
+  ///
+  /// In en, this message translates to:
+  /// **'App link'**
+  String get labelHistoryTypeAppLink;
+
+  /// History row: type name of a scanned product barcode (EAN/UPC)
+  ///
+  /// In en, this message translates to:
+  /// **'Product'**
+  String get labelHistoryTypeProduct;
+
+  /// History row: type name of a scanned book ISBN barcode
+  ///
+  /// In en, this message translates to:
+  /// **'Book (ISBN)'**
+  String get labelHistoryTypeIsbn;
+
+  /// History row: type name of a scanned ID card
+  ///
+  /// In en, this message translates to:
+  /// **'ID card'**
+  String get labelHistoryTypeIdCard;
+
+  /// History row: type name of a plain barcode
+  ///
+  /// In en, this message translates to:
+  /// **'Barcode'**
+  String get labelHistoryTypeBarcode;
+
+  /// History row: type name of plain scanned text
+  ///
+  /// In en, this message translates to:
+  /// **'Text'**
+  String get labelHistoryTypeText;
+
+  /// History list: header above the scans made today
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get labelHistoryToday;
+
+  /// History list: header above the scans made yesterday
+  ///
+  /// In en, this message translates to:
+  /// **'Yesterday'**
+  String get labelHistoryYesterday;
+
+  /// History screen: how many scans are starred, next to a star icon
+  ///
+  /// In en, this message translates to:
+  /// **'{count} starred'**
+  String labelHistoryStarredCount(int count);
+
+  /// History row second line: the type name of the scan, then the time it was scanned
+  ///
+  /// In en, this message translates to:
+  /// **'{type} · {time}'**
+  String bodyHistoryRowMeta(String type, String time);
 }
 
 class _AppLocalizationsDelegate

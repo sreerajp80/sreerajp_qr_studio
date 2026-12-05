@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sreerajp_qr_studio/models/app_message.dart';
+import 'package:sreerajp_qr_studio/models/safety_check_result.dart';
 import 'package:sreerajp_qr_studio/services/url_safety_service.dart';
 
 void main() {
@@ -803,6 +804,77 @@ void main() {
       expect(results, hasLength(10));
       expect(results[2].checkName.key, AppMessageKey.checkNamePattern);
       expect(results[4].checkName.key, AppMessageKey.checkNameHomograph);
+    });
+  });
+
+  group('UrlSafetyService.safetyScoreOf', () {
+    SafetyCheckResult check(
+      AppMessageKey key, {
+      required bool passed,
+      bool skipped = false,
+    }) => SafetyCheckResult(
+      checkName: const AppMessage(AppMessageKey.checkNamePattern),
+      passed: passed,
+      message: AppMessage(key),
+      skipped: skipped,
+    );
+
+    final pass = check(AppMessageKey.patternNone, passed: true);
+    final fail = check(AppMessageKey.patternDetected, passed: false);
+    final unavailable = check(AppMessageKey.redirectUnavailable, passed: false);
+    final rateLimited = check(
+      AppMessageKey.virusTotalRateLimited,
+      passed: true,
+    );
+    final skipped = check(
+      AppMessageKey.urlhausSkippedNoKey,
+      passed: true,
+      skipped: true,
+    );
+
+    test('a safe link scanned offline keeps 100', () {
+      expect(
+        UrlSafetyService.safetyScoreOf([
+          pass,
+          pass,
+          pass,
+          unavailable,
+          unavailable,
+          skipped,
+          skipped,
+          skipped,
+          skipped,
+          skipped,
+        ]),
+        100,
+      );
+    });
+
+    test('skipped and rate-limited checks do not water down a failure', () {
+      expect(
+        UrlSafetyService.safetyScoreOf([
+          fail,
+          pass,
+          pass,
+          rateLimited,
+          skipped,
+          skipped,
+          skipped,
+          skipped,
+          skipped,
+          skipped,
+        ]),
+        67,
+      );
+    });
+
+    test('two failures out of three checks that ran is dangerous', () {
+      expect(UrlSafetyService.safetyScoreOf([fail, fail, pass, skipped]), 33);
+    });
+
+    test('nothing that ran gives 100', () {
+      expect(UrlSafetyService.safetyScoreOf([unavailable, skipped]), 100);
+      expect(UrlSafetyService.safetyScoreOf(const []), 100);
     });
   });
 }

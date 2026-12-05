@@ -134,6 +134,25 @@ class HistoryProvider extends ChangeNotifier {
     }
   }
 
+  /// Saves the finished link safety result for [record], which was saved
+  /// before its safety checks ran.
+  Future<void> updateSafetyScore(
+    ScanRecord record,
+    int safetyScore,
+    bool isSafeUrl,
+  ) async {
+    final metadata = <String, dynamic>{
+      ...?record.metadata,
+      'isSafeUrl': isSafeUrl,
+    };
+    try {
+      await _dbService.updateSafety(record.id, safetyScore, metadata);
+      await loadRecords();
+    } catch (e, st) {
+      AppLogger.error('Error updating safety score', error: e, stackTrace: st);
+    }
+  }
+
   /// Updates location tag for a scan record.
   Future<void> updateLocationTag(String id, String? locationTag) async {
     try {

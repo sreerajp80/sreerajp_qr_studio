@@ -225,6 +225,43 @@ void main() {
       expect(updated.first.notes, 'Added new note');
     });
 
+    test('updateSafety stores the score and new metadata', () async {
+      await dbService.insertRecord(
+        ScanRecord(
+          id: 'safe-1',
+          timestamp: DateTime.now(),
+          rawContent: 'https://xn--pple-43d.com/login',
+          barcodeFormat: 'url',
+          category: 'url',
+          metadata: const {'isStego': false, 'isSafeUrl': true},
+        ),
+      );
+
+      await dbService.updateSafety('safe-1', 40, const {
+        'isStego': false,
+        'isSafeUrl': false,
+      });
+      final updated = (await dbService.getRecords()).single;
+      expect(updated.safetyScore, 40);
+      expect(updated.metadata?['isSafeUrl'], false);
+      expect(updated.metadata?['isStego'], false);
+    });
+
+    test('updateSafety keeps the score within 0 to 100', () async {
+      await dbService.insertRecord(
+        ScanRecord(
+          id: 'safe-2',
+          timestamp: DateTime.now(),
+          rawContent: 'https://example.com',
+          barcodeFormat: 'url',
+          category: 'url',
+        ),
+      );
+
+      await dbService.updateSafety('safe-2', 250, null);
+      expect((await dbService.getRecords()).single.safetyScore, 100);
+    });
+
     test('deleteRecord removes record from database', () async {
       await dbService.insertRecord(
         ScanRecord(
@@ -335,6 +372,29 @@ void main() {
         await db.close();
       },
     );
+
+    test('updateSafety keeps metadata encrypted', () async {
+      final db = await _freshDb();
+      final service = HistoryDatabaseService(
+        secureStorage: await storageWithKey(),
+        database: db,
+      );
+      await service.insertRecord(
+        ScanRecord(
+          id: 'v2-safe',
+          timestamp: DateTime(2026, 12, 5),
+          rawContent: 'https://plain.example',
+          barcodeFormat: 'url',
+          category: 'url',
+        ),
+      );
+      await service.updateSafety('v2-safe', 50, const {'isSafeUrl': false});
+      final row = (await db.query(HistoryDatabaseSchema.tableName)).single;
+      expect(row['metadata'], startsWith('h2:'));
+      expect(row['metadata'], isNot(contains('isSafeUrl')));
+      expect(row['safetyScore'], 50);
+      await db.close();
+    });
 
     test('a key read error throws and never writes a new key', () async {
       final db = await _freshDb();

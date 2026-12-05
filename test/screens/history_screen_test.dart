@@ -221,4 +221,41 @@ void main() {
       },
     );
   }
+
+  testWidgets('groups rows under day headers', (tester) async {
+    final l10n = l10nFor(const Locale('en'));
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day, 0, 1);
+    final yesterday = DateTime(now.year, now.month, now.day - 1, 12);
+    final older = DateTime(2026, 1, 15, 12);
+    ScanRecord at(String id, DateTime time) => ScanRecord(
+      id: id,
+      timestamp: time,
+      rawContent: 'Note $id',
+      barcodeFormat: 'qrCode',
+      category: 'text',
+    );
+    await tester.pumpWidget(
+      app([at('a', today), at('b', today), at('c', yesterday), at('d', older)]),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text(l10n.labelHistoryToday), findsOneWidget);
+    expect(find.text(l10n.labelHistoryYesterday), findsOneWidget);
+    expect(find.text('Jan 15, 2026'), findsOneWidget);
+    expect(find.byType(HistoryCard), findsNWidgets(4));
+  });
+
+  for (final locale in appTestLocales) {
+    testWidgets('shows a localized starred count in ${locale.languageCode}', (
+      tester,
+    ) async {
+      final l10n = l10nFor(locale);
+      await tester.pumpWidget(app(sampleRecords, locale: locale));
+      await tester.pumpAndSettle();
+
+      expect(find.text(l10n.labelHistoryStarredCount(1)), findsOneWidget);
+      expect(find.textContaining('⭐'), findsNothing);
+    });
+  }
 }

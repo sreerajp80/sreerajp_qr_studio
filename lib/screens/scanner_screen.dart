@@ -714,16 +714,25 @@ class _ScannerScreenState extends State<ScannerScreen>
 
     scanProvider.setScanResult(rawValue, format, fromCamera: fromCamera);
 
+    final historyProvider = Provider.of<HistoryProvider>(
+      context,
+      listen: false,
+    );
     final record = scanProvider.createScanRecord(source: source);
-    if (record != null) {
-      Provider.of<HistoryProvider>(
-        context,
-        listen: false,
-      ).addScanRecord(record);
-    }
+    final saved = record != null
+        ? historyProvider.addScanRecord(record)
+        : Future<void>.value();
 
     if (scanProvider.isUrl) {
-      scanProvider.checkUrlSafety(rawValue);
+      // The record is saved before the checks finish, so store the real
+      // score once they do. A null score means a newer scan took over.
+      scanProvider.checkUrlSafety(rawValue).then((score) async {
+        if (record == null || score == null) return;
+        // Read now: a newer scan may reset it while the save finishes.
+        final isSafeUrl = scanProvider.isSafeUrl;
+        await saved;
+        await historyProvider.updateSafetyScore(record, score, isSafeUrl);
+      });
     }
 
     // Stop the camera while the success animation (if enabled) plays, so the

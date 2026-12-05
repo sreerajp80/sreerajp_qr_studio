@@ -1,6 +1,6 @@
 name: sreerajp_qr_studio
 description: A privacy-first QR/barcode scanner with link safety checks, tamper detection, StegoQR, AR CodeVision, and offline smart tools
-version: 4.1.14+48
+version: 4.1.15+49
 
 environment:
   sdk: '>=3.14.0 <4.0.0'

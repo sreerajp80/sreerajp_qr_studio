@@ -359,6 +359,28 @@ class HistoryDatabaseService {
     );
   }
 
+  /// Updates the safety score and metadata of a scan record, once the link
+  /// safety checks for it have finished. The score is kept within 0–100.
+  Future<void> updateSafety(
+    String id,
+    int safetyScore,
+    Map<String, dynamic>? metadata,
+  ) async {
+    final db = await database;
+    await _initEncryption();
+    await db.update(
+      _tableName,
+      {
+        'safetyScore': safetyScore.clamp(0, 100),
+        'metadata': metadata != null
+            ? _encryptString(jsonEncode(metadata))
+            : null,
+      },
+      where: 'id = ?',
+      whereArgs: [id],
+    );
+  }
+
   /// Updates location tag for a scan record.
   Future<void> updateLocationTag(String id, String? locationTag) async {
     final db = await database;

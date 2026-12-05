@@ -7,6 +7,23 @@ import 'package:sreerajp_qr_studio/providers/history_provider.dart';
 import 'package:sreerajp_qr_studio/services/url_safety_service.dart';
 import 'package:sreerajp_qr_studio/models/code_content_type.dart';
 
+/// Returns one passed check and one that could not finish (offline).
+class _OfflineSafetyService extends UrlSafetyService {
+  @override
+  Future<List<SafetyCheckResult>> runAllChecks(String url) async => const [
+    SafetyCheckResult(
+      checkName: AppMessage(AppMessageKey.checkNamePattern),
+      passed: true,
+      message: AppMessage(AppMessageKey.patternNone),
+    ),
+    SafetyCheckResult(
+      checkName: AppMessage(AppMessageKey.checkNameRedirect),
+      passed: false,
+      message: AppMessage(AppMessageKey.redirectUnavailable),
+    ),
+  ];
+}
+
 class MockUrlSafetyService extends UrlSafetyService {
   final bool returnSafe;
   MockUrlSafetyService({this.returnSafe = true});
@@ -92,6 +109,20 @@ void main() {
       expect(second, isNull);
       expect(provider.count, equals(1));
     });
+
+    test(
+      'a check that could not finish does not lower the batch score',
+      () async {
+        final provider = BatchScanProvider(
+          urlSafetyService: _OfflineSafetyService(),
+        );
+        await provider.addBarcode('https://safe-link.com', CodeContentType.url);
+        await Future.delayed(const Duration(milliseconds: 50));
+
+        expect(provider.items.first.isAnalyzing, isFalse);
+        expect(provider.items.first.safetyScore, equals(100));
+      },
+    );
 
     test(
       'executes background 6-layer URL safety and updates item state',

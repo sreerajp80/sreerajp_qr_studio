@@ -4665,4 +4665,68 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get helpGuideSmartPayloadsOtherBullet7 =>
       'ID card (US or Canadian driving licence): see the name, dates and address. The number stays hidden until you tap Show. ID cards are never saved to history.';
+
+  @override
+  String get labelHistoryTypeUrl => 'Link';
+
+  @override
+  String get labelHistoryTypeWifi => 'Wi-Fi';
+
+  @override
+  String get labelHistoryTypeContact => 'Contact';
+
+  @override
+  String get labelHistoryTypeGeo => 'Location';
+
+  @override
+  String get labelHistoryTypeCalendar => 'Calendar event';
+
+  @override
+  String get labelHistoryTypePayment => 'Payment';
+
+  @override
+  String get labelHistoryTypeTotp => '2FA code';
+
+  @override
+  String get labelHistoryTypeEmail => 'Email';
+
+  @override
+  String get labelHistoryTypePhone => 'Phone';
+
+  @override
+  String get labelHistoryTypeSms => 'SMS';
+
+  @override
+  String get labelHistoryTypeAppLink => 'App link';
+
+  @override
+  String get labelHistoryTypeProduct => 'Product';
+
+  @override
+  String get labelHistoryTypeIsbn => 'Book (ISBN)';
+
+  @override
+  String get labelHistoryTypeIdCard => 'ID card';
+
+  @override
+  String get labelHistoryTypeBarcode => 'Barcode';
+
+  @override
+  String get labelHistoryTypeText => 'Text';
+
+  @override
+  String get labelHistoryToday => 'Today';
+
+  @override
+  String get labelHistoryYesterday => 'Yesterday';
+
+  @override
+  String labelHistoryStarredCount(int count) {
+    return '$count starred';
+  }
+
+  @override
+  String bodyHistoryRowMeta(String type, String time) {
+    return '$type · $time';
+  }
 }
