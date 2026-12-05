@@ -1124,7 +1124,7 @@ class AppLocalizationsSa extends AppLocalizations {
 
   @override
   String get helpPermLocationDesc =>
-      'कोड-सृजने \"मम स्थानम्\" इति कुञ्चके नुन्ने एव, भवतः वर्तमानस्थानं मानचित्र-QR-सङ्केते योजयितुं प्रयुज्यते। स्थानम् एकवारम् एव पठ्यते, न रक्ष्यते, कुत्रापि न प्रेष्यते च। पृष्ठभूमौ कदापि न प्रयुज्यते। निषेधे कृते भवान् स्थानं स्वयं लेखितुं शक्नोति।';
+      'कोड-सृजने \"मम स्थानम्\" इति कुञ्चके नुन्ने एव, भवतः अनुमानितं वर्तमानस्थानं मानचित्र-QR-सङ्केते योजयितुं प्रयुज्यते। स्थानम् एकवारम् एव पठ्यते, न रक्ष्यते, कुत्रापि न प्रेष्यते च। पृष्ठभूमौ कदापि न प्रयुज्यते। निषेधे कृते भवान् स्थानं स्वयं लेखितुं शक्नोति।';
 
   @override
   String get labelPermBiometric => 'अङ्गुलिमुद्रा मुखं वा';
@@ -2727,6 +2727,10 @@ class AppLocalizationsSa extends AppLocalizations {
   String get errorCodeForgeGeoPermissionDenied => 'स्थान-अनुज्ञा निराकृता';
 
   @override
+  String get helpCodeForgeGeoApproximate =>
+      'एतत् स्थानम् अनुमानितम्, कतिपयैः किलोमीटरैः भिन्नं स्यात्। अङ्कान् परीक्षस्व, अथवा यथार्थं स्थानं स्वयं लिख।';
+
+  @override
   String get titleCodeForgeDesignStudio => 'संरचना-विन्यासः';
 
   @override
@@ -3386,7 +3390,7 @@ class AppLocalizationsSa extends AppLocalizations {
 
   @override
   String get helpGuideCodeForgeTypeBullet6 =>
-      'स्थानार्थं वर्तमानस्थानं पूरयितुं \"मम स्थानम्\" इति स्पृशतु। अनुप्रयोगः तस्मिन् क्षणे एव स्थानं पृच्छति, न च तत् रक्षति।';
+      'स्थानार्थम् अनुमानितं वर्तमानस्थानं पूरयितुं \"मम स्थानम्\" इति स्पृशतु। अनुप्रयोगः तस्मिन् क्षणे एव स्थानं पृच्छति, न च तत् रक्षति।';
 
   @override
   String get helpGuideCodeForgeStyleTitle => '2. रूपं परिवर्तयतु';

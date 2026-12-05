@@ -9,8 +9,9 @@
     <!-- Biometric authentication permission -->
     <uses-permission android:name="android.permission.USE_BIOMETRIC" />
 
-    <!-- Location permissions for CodeForge GPS coordinate picker -->
-    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- Approximate location for CodeForge "Use My Location" (one-time fill of a map
+         QR code). Coarse only: no ACCESS_FINE_LOCATION, per Google Play's Minimum
+         Scope Location policy. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
 
     <!-- Wi-Fi network connection permissions -->

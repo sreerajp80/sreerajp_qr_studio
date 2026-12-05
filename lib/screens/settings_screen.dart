@@ -1592,10 +1592,7 @@ final List<PermissionInfoGroup> kPermissionGroups = [
         color: Colors.green,
         title: (l10n) => l10n.labelPermLocation,
         description: (l10n) => l10n.helpPermLocationDesc,
-        androidPermissions: const [
-          'ACCESS_FINE_LOCATION',
-          'ACCESS_COARSE_LOCATION',
-        ],
+        androidPermissions: const ['ACCESS_COARSE_LOCATION'],
       ),
       PermissionInfoEntry(
         icon: Icons.fingerprint,

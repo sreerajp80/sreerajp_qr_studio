@@ -1136,7 +1136,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get helpPermLocationDesc =>
-      'Used only when you tap Use My Location in CodeForge, to put your current place into a map QR code. The app reads your position once, does not keep it and never sends it anywhere. It is never used in the background. If you say no, you can type the place yourself.';
+      'Used only when you tap Use My Location in CodeForge, to put your approximate current place into a map QR code. The app reads your position once, does not keep it and never sends it anywhere. It is never used in the background. If you say no, you can type the place yourself.';
 
   @override
   String get labelPermBiometric => 'Fingerprint or face';
@@ -2757,6 +2757,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get errorCodeForgeGeoPermissionDenied => 'Location permission denied';
 
   @override
+  String get helpCodeForgeGeoApproximate =>
+      'This place is approximate and may be a few kilometres off. Check the numbers, or type the exact place.';
+
+  @override
   String get titleCodeForgeDesignStudio => 'Design & Structure';
 
   @override
@@ -3416,7 +3420,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get helpGuideCodeForgeTypeBullet6 =>
-      'For a location, tap Use My Location to fill in where you are. The app asks for your location only at that moment and does not keep it.';
+      'For a location, tap Use My Location to fill in roughly where you are. The app asks for your location only at that moment and does not keep it.';
 
   @override
   String get helpGuideCodeForgeStyleTitle => '2. Change the look';

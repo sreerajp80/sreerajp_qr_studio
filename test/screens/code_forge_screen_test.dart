@@ -175,6 +175,27 @@ void main() {
 
     expect(find.widgetWithText(TextField, '9.500000'), findsOneWidget);
     expect(find.widgetWithText(TextField, '76.250000'), findsOneWidget);
+    expect(find.text(l10n.helpCodeForgeGeoApproximate), findsNothing);
+  });
+
+  testWidgets('"Use my location" fills the fields and warns when only '
+      'approximate location is allowed', (tester) async {
+    final l10n = l10nFor(const Locale('en'));
+    await pumpScreen(
+      tester,
+      location: const LocationResult.success(
+        latitude: 9.5,
+        longitude: 76.25,
+        isApproximate: true,
+      ),
+    );
+
+    await tapVisible(tester, find.text(l10n.labelCodeForgePresetGeo));
+    await tapVisible(tester, find.text(l10n.actionCodeForgeGeoUseMyLocation));
+
+    expect(find.widgetWithText(TextField, '9.500000'), findsOneWidget);
+    expect(find.widgetWithText(TextField, '76.250000'), findsOneWidget);
+    expect(find.text(l10n.helpCodeForgeGeoApproximate), findsOneWidget);
   });
 
   testWidgets('"Use my location" shows a message when permission is denied', (

@@ -4,9 +4,9 @@ import 'package:sreerajp_qr_studio/services/location_service.dart';
 
 void main() {
   group('LocationService.getCurrentLocation', () {
-    test('returns the position when permission is granted', () async {
+    test('returns the position when precise access is allowed', () async {
       final service = LocationService(
-        requestPermission: () async => true,
+        requestPermission: () async => LocationAccess.precise,
         readPosition: () async => (latitude: 10.5, longitude: 76.25),
       );
 
@@ -15,12 +15,28 @@ void main() {
       expect(result.status, LocationStatus.success);
       expect(result.latitude, 10.5);
       expect(result.longitude, 76.25);
+      expect(result.isApproximate, isFalse);
+    });
+
+    test('returns the position marked approximate when only approximate '
+        'access is allowed', () async {
+      final service = LocationService(
+        requestPermission: () async => LocationAccess.approximate,
+        readPosition: () async => (latitude: 10.5, longitude: 76.25),
+      );
+
+      final result = await service.getCurrentLocation();
+
+      expect(result.status, LocationStatus.success);
+      expect(result.latitude, 10.5);
+      expect(result.longitude, 76.25);
+      expect(result.isApproximate, isTrue);
     });
 
     test('returns permissionDenied and does not read the position', () async {
       var positionRead = false;
       final service = LocationService(
-        requestPermission: () async => false,
+        requestPermission: () async => LocationAccess.denied,
         readPosition: () async {
           positionRead = true;
           return (latitude: 0.0, longitude: 0.0);
@@ -35,7 +51,7 @@ void main() {
 
     test('returns failed when reading the position throws', () async {
       final service = LocationService(
-        requestPermission: () async => true,
+        requestPermission: () async => LocationAccess.precise,
         readPosition: () async => throw Exception('timeout'),
       );
 

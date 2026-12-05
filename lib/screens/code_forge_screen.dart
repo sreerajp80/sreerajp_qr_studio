@@ -140,6 +140,15 @@ class _CodeForgeScreenState extends State<CodeForgeScreen> {
     if (result.isSuccess) {
       _geoLatController.text = provider.config.geoLat;
       _geoLngController.text = provider.config.geoLng;
+      if (result.isApproximate) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(l10n.helpCodeForgeGeoApproximate),
+            behavior: SnackBarBehavior.floating,
+            duration: const Duration(seconds: 6),
+          ),
+        );
+      }
       return;
     }
 

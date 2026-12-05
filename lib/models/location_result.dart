@@ -1,3 +1,15 @@
+/// How much location access the user allowed.
+enum LocationAccess {
+  /// No location access.
+  denied,
+
+  /// Only approximate (coarse) location, often a few kilometres off.
+  approximate,
+
+  /// Precise (fine) location.
+  precise,
+}
+
 /// Outcome of asking the device for its current location.
 enum LocationStatus {
   /// A position was found; [LocationResult.latitude] and
@@ -18,12 +30,27 @@ class LocationResult {
   final double? latitude;
   final double? longitude;
 
-  const LocationResult._(this.status, {this.latitude, this.longitude});
+  /// True when the user allowed only approximate location, so the position
+  /// may be a few kilometres off.
+  final bool isApproximate;
+
+  const LocationResult._(
+    this.status, {
+    this.latitude,
+    this.longitude,
+    this.isApproximate = false,
+  });
 
   const LocationResult.success({
     required double latitude,
     required double longitude,
-  }) : this._(LocationStatus.success, latitude: latitude, longitude: longitude);
+    bool isApproximate = false,
+  }) : this._(
+         LocationStatus.success,
+         latitude: latitude,
+         longitude: longitude,
+         isApproximate: isApproximate,
+       );
 
   const LocationResult.permissionDenied()
     : this._(LocationStatus.permissionDenied);
