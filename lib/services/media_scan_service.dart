@@ -58,19 +58,26 @@ class MediaScanService {
   final ImagePicker _imagePicker;
   final DistanceEnhancementService _distanceEnhancementService;
   final BarcodeDecoder _decoder;
+  final Future<PdfDocument> Function(String path) _pdfOpener;
   final int maxImageBytes;
   final int maxPdfBytes;
 
   /// [maxImageBytes] and [maxPdfBytes] default to the app limits; tests pass
   /// small values.
+  ///
+  /// [pdfOpener] defaults to [PdfDocument.openFile]. Tests pass a fake,
+  /// because pdfx does not support every host platform (it fails on Linux
+  /// with an error our try/catch cannot see).
   MediaScanService({
     ImagePicker? imagePicker,
     DistanceEnhancementService? distanceEnhancementService,
     BarcodeDecoder? decoder,
+    Future<PdfDocument> Function(String path)? pdfOpener,
     this.maxImageBytes = AppConstants.maxImportImageBytes,
     this.maxPdfBytes = AppConstants.maxImportPdfBytes,
   }) : _imagePicker = imagePicker ?? ImagePicker(),
        _decoder = decoder ?? BarcodeDecoderService.instance,
+       _pdfOpener = pdfOpener ?? PdfDocument.openFile,
        _distanceEnhancementService =
            distanceEnhancementService ??
            DistanceEnhancementService(decoder: decoder);
@@ -193,7 +200,7 @@ class MediaScanService {
         );
       }
 
-      final document = await PdfDocument.openFile(pdfPath);
+      final document = await _pdfOpener(pdfPath);
       final totalPages = document.pagesCount;
       final pagesToScan = math.min(totalPages, AppConstants.maxPdfPagesScanned);
       final pagesSkipped = totalPages - pagesToScan;

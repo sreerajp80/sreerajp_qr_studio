@@ -98,7 +98,12 @@ void main() {
     test(
       'a PDF that cannot be opened gives a message with no raw error',
       () async {
-        final service = MediaScanService(decoder: _ThrowingDecoder());
+        // A fake opener: real pdfx fails on Linux CI outside our try/catch.
+        final service = MediaScanService(
+          decoder: _ThrowingDecoder(),
+          pdfOpener: (_) async =>
+              throw const FileSystemException('cannot open'),
+        );
 
         final result = await service.scanPdfFile('does_not_exist.pdf');
 
