@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sreerajp_qr_studio/models/parsed_payload.dart';
+import 'package:sreerajp_qr_studio/models/wifi_connect_result.dart';
 import 'package:sreerajp_qr_studio/services/payload_action_service.dart';
 
 void main() {
@@ -8,23 +9,74 @@ void main() {
 
   group('PayloadActionService connectToWifi Tests', () {
     const channel = MethodChannel('in.sreerajp.qr_studio/wifi');
+    const launcherChannel = MethodChannel('plugins.flutter.io/url_launcher');
     final log = <MethodCall>[];
+    final launcherLog = <MethodCall>[];
+    var settingsCanOpen = true;
 
-    setUp(() {
-      log.clear();
+    const homeWifi = WifiPayload(
+      ssid: 'Home_Network',
+      password: 'password1',
+      rawContent: 'WIFI:S:Home_Network;T:WPA;P:password1;;',
+    );
+
+    void nativeReturns(Object? status) {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(channel, (MethodCall methodCall) async {
             log.add(methodCall);
-            if (methodCall.method == 'connectWifi') {
-              return true;
-            }
-            return null;
+            return status;
+          });
+    }
+
+    setUp(() {
+      log.clear();
+      launcherLog.clear();
+      settingsCanOpen = true;
+      nativeReturns('saved');
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(launcherChannel, (call) async {
+            launcherLog.add(call);
+            return settingsCanOpen;
           });
     });
 
     tearDown(() {
       TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
           .setMockMethodCallHandler(channel, null);
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(launcherChannel, null);
+    });
+
+    bool settingsOpened() => launcherLog.any((c) => c.method == 'launch');
+
+    for (final entry in {
+      'saved': WifiConnectResult.saved,
+      'suggested': WifiConnectResult.suggested,
+      'cancelled': WifiConnectResult.cancelled,
+    }.entries) {
+      test('native "${entry.key}" maps to ${entry.value.name} '
+          'without opening Settings', () async {
+        nativeReturns(entry.key);
+        final result = await PayloadActionService.connectToWifi(homeWifi);
+        expect(result, entry.value);
+        expect(settingsOpened(), isFalse);
+      });
+    }
+
+    for (final status in ['failed', 'unsupported', 'something-new', null]) {
+      test('native "$status" opens Wi-Fi Settings', () async {
+        nativeReturns(status);
+        final result = await PayloadActionService.connectToWifi(homeWifi);
+        expect(result, WifiConnectResult.openedSettings);
+        expect(settingsOpened(), isTrue);
+      });
+    }
+
+    test('reports failed when Wi-Fi Settings cannot open either', () async {
+      nativeReturns('failed');
+      settingsCanOpen = false;
+      final result = await PayloadActionService.connectToWifi(homeWifi);
+      expect(result, WifiConnectResult.failed);
     });
 
     test(
@@ -39,7 +91,7 @@ void main() {
 
         final result = await PayloadActionService.connectToWifi(wifi);
 
-        expect(result, isTrue);
+        expect(result, WifiConnectResult.saved);
         expect(log, hasLength(1));
         expect(log.first.method, 'connectWifi');
         expect(log.first.arguments, {
@@ -69,9 +121,10 @@ void main() {
           rawContent: 'WIFI:S:Home_Network;T:WPA;P:pass;H:true;;',
         );
 
-        // Should not throw, should fall back safely
+        // Should not throw; falls back to Wi-Fi Settings.
         final result = await PayloadActionService.connectToWifi(wifi);
-        expect(result, isA<bool>());
+        expect(result, WifiConnectResult.openedSettings);
+        expect(settingsOpened(), isTrue);
       },
     );
   });

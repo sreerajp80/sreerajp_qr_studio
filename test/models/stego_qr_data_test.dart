@@ -52,4 +52,14 @@ void main() {
     expect(copy.decoyText, 'Hello');
     expect(copy.ciphertext, 'Y2lwaGVy');
   });
+
+  test('copyWith(clearError: true) drops the old error', () {
+    final withError = locked.copyWith(
+      error: const AppMessage(AppMessageKey.stegoWrongPassphrase),
+    );
+    final cleared = withError.copyWith(isUnlocked: true, clearError: true);
+
+    expect(cleared.error, isNull);
+    expect(cleared.isUnlocked, isTrue);
+  });
 }

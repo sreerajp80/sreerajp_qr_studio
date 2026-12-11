@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:barcode/barcode.dart';
@@ -155,6 +156,70 @@ class CodeForgeService {
       case CodeForgeBarcodeType.qrCode:
         return Barcode.qrCode();
     }
+  }
+
+  /// Lowest contrast ratio (WCAG) between a code colour and the background
+  /// that phone scanners read reliably.
+  static const double minScanContrast = 3.0;
+
+  /// Warns when the chosen colours may make the code unreadable:
+  /// - [AppMessageKey.codeForgeInvertedColors] when the code is lighter than
+  ///   its background (many scanners only read dark-on-light), or
+  /// - [AppMessageKey.codeForgeLowContrast] when any code colour (data,
+  ///   gradient or eye colour) is too close to the background.
+  /// Returns `null` when the colours are fine. Pure maths, no UI text.
+  AppMessage? colorWarning(CodeForgeConfig config) {
+    final background = config.backgroundColorValue;
+    final gradient = config.gradientColors;
+    final dataColors = gradient != null && gradient.isNotEmpty
+        ? gradient.map((c) => c.toARGB32()).toList()
+        : [config.foregroundColorValue];
+    final codeColors = [
+      ...dataColors,
+      ?config.eyeOuterColorValue,
+      ?config.eyeInnerColorValue,
+    ];
+
+    final bgLum = relativeLuminance(background);
+    var dataLum = 0.0;
+    for (final c in dataColors) {
+      dataLum += relativeLuminance(c);
+    }
+    dataLum /= dataColors.length;
+
+    var worst = double.infinity;
+    for (final c in codeColors) {
+      final ratio = contrastRatio(c, background);
+      if (ratio < worst) worst = ratio;
+    }
+    if (worst < minScanContrast) {
+      return const AppMessage(AppMessageKey.codeForgeLowContrast);
+    }
+    if (dataLum > bgLum) {
+      return const AppMessage(AppMessageKey.codeForgeInvertedColors);
+    }
+    return null;
+  }
+
+  /// WCAG relative luminance of an ARGB colour, 0 (black) to 1 (white).
+  static double relativeLuminance(int argb) {
+    double channel(int shift) {
+      final v = ((argb >> shift) & 0xFF) / 255.0;
+      return v <= 0.03928
+          ? v / 12.92
+          : math.pow((v + 0.055) / 1.055, 2.4).toDouble();
+    }
+
+    return 0.2126 * channel(16) + 0.7152 * channel(8) + 0.0722 * channel(0);
+  }
+
+  /// WCAG contrast ratio of two colours, 1 (same) to 21 (black on white).
+  static double contrastRatio(int a, int b) {
+    final la = relativeLuminance(a);
+    final lb = relativeLuminance(b);
+    final hi = la > lb ? la : lb;
+    final lo = la > lb ? lb : la;
+    return (hi + 0.05) / (lo + 0.05);
   }
 
   /// Validates whether the given configuration contains valid content for its barcode type.

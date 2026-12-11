@@ -32,9 +32,21 @@ class AppLocalizationsSa extends AppLocalizations {
       'कूटशब्दः प्रतिलेखितः। संयोजनाय विन्यासः उद्घाट्यताम्।';
 
   @override
-  String bodyWifiConnectSuccess(String ssid) {
-    return '$ssid संजालाय संयोजनानुरोधः प्रेषितः।';
+  String bodyWifiSaved(String ssid) {
+    return '$ssid रक्षितम्। संजालस्य परिधौ दूरवाणी स्वयं संयुज्यते।';
   }
+
+  @override
+  String bodyWifiSuggested(String ssid) {
+    return '$ssid Android-आय सूचितम्। संयोजनाय सूचनायाम् अनुमतिः दीयताम्।';
+  }
+
+  @override
+  String get bodyWifiCancelled => 'संजालं न रक्षितम्।';
+
+  @override
+  String get errorWifiConnectFailed =>
+      'एतत् संजालं योजयितुं न शक्यम्। विन्यासात् संयोज्यताम्।';
 
   @override
   String bodyGeoLatLng(String latitude, String longitude) {
@@ -115,6 +127,9 @@ class AppLocalizationsSa extends AppLocalizations {
   String actionPdfSaveAll(int count) {
     return 'सर्वं रक्ष्यताम् ($count)';
   }
+
+  @override
+  String get labelPdfAllSaved => 'सर्वं रक्षितम्';
 
   @override
   String bodyPdfScanNote(int page) {
@@ -840,6 +855,12 @@ class AppLocalizationsSa extends AppLocalizations {
   String get actionResultShareText => 'पाठं विभजतु';
 
   @override
+  String get actionResultCopy => 'प्रतिलिखतु';
+
+  @override
+  String get actionResultShare => 'विभजतु';
+
+  @override
   String get actionResultShareDecoyText => 'सार्वजनिकपाठं विभजतु';
 
   @override
@@ -916,7 +937,7 @@ class AppLocalizationsSa extends AppLocalizations {
 
   @override
   String get helpSafetyTrustSource =>
-      'यदि स्रोतः विश्वस्तः तर्हि एव उद्घाट्यताम्';
+      'यदि स्रोतः विश्वस्तः तर्हि एव उद्घाट्यताम्।';
 
   @override
   String get titleSafetyResults => 'सुरक्षा-विश्लेषण-फलानि:';
@@ -1500,8 +1521,15 @@ class AppLocalizationsSa extends AppLocalizations {
   String get labelSettingsUrlSafetyProviders => 'URL-सुरक्षा-दाताः';
 
   @override
-  String descSettingsUrlSafetyProviders(String count) {
-    return '$count दाता सक्रियाः';
+  String descSettingsUrlSafetyProviders(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count दातारः सक्रियाः',
+      one: '1 दाता सक्रियः',
+      zero: 'न कोऽपि दाता सक्रियः',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -1590,6 +1618,9 @@ class AppLocalizationsSa extends AppLocalizations {
   String get errorStegoPassphraseEmpty => 'कूटवाक्यं रिक्तं न भवेत्';
 
   @override
+  String get errorAirQrCodeEmpty => 'सत्र-सङ्केतं लिखतु';
+
+  @override
   String get bodyStegoBiometricReason =>
       'गूढ-विषय-दर्शनाय प्रमाणीकरणं क्रियताम्';
 
@@ -1600,19 +1631,16 @@ class AppLocalizationsSa extends AppLocalizations {
   String get errorMediaNoCodeInPdf => 'PDF-प्रलेखे सङ्केताः न लब्धाः।';
 
   @override
-  String errorMediaImagePickFailed(String error) {
-    return 'चित्रपरीक्षणे दोषः: $error';
-  }
+  String get errorMediaImagePickFailed =>
+      'इदं चित्रम् उद्घाटयितुं न शक्यते। अन्यत् चित्रं चीयताम्।';
 
   @override
-  String errorMediaImageAnalyzeFailed(String error) {
-    return 'चित्रविश्लेषणे दोषः: $error';
-  }
+  String get errorMediaImageAnalyzeFailed =>
+      'इदं चित्रं पठितुं न शक्यते। एतत् क्षतं स्यात्।';
 
   @override
-  String errorMediaPdfPickFailed(String error) {
-    return 'PDF-उद्घाटने दोषः: $error';
-  }
+  String get errorMediaPdfPickFailed =>
+      'इदं PDF उद्घाटयितुं न शक्यते। अन्या सञ्चिका चीयताम्।';
 
   @override
   String errorMediaImageTooLarge(String maxMb) {
@@ -1630,9 +1658,13 @@ class AppLocalizationsSa extends AppLocalizations {
   }
 
   @override
-  String errorMediaPdfScanFailed(String error) {
-    return 'PDF-परीक्षणे दोषः: $error';
+  String bodySharedOnlyFirstScanned(int count) {
+    return 'प्रेषितासु $count सञ्चिकासु प्रथमा एव अन्वीक्षिता।';
   }
+
+  @override
+  String get errorMediaPdfScanFailed =>
+      'इदं PDF उद्घाटयितुं न शक्यते। एतत् क्षतं कूटशब्दरक्षितं वा स्यात्।';
 
   @override
   String get errorStegoBiometricCanceled =>
@@ -1777,6 +1809,9 @@ class AppLocalizationsSa extends AppLocalizations {
 
   @override
   String get labelPatternUserInfo => '@ सत्यजालस्थानं गूहति';
+
+  @override
+  String get labelPatternBrandLookalike => 'कपट-व्यापारनाम';
 
   @override
   String get labelPatternUnusualPort => 'असामान्य-पोर्ट्';
@@ -2288,11 +2323,11 @@ class AppLocalizationsSa extends AppLocalizations {
   String get labelFeatureBiometricGuardChip3 => 'गूढ-सङ्ग्रहः';
 
   @override
-  String get titleFeatureOfflinePrivacy => '100% स्थानीय-गोपनीयता';
+  String get titleFeatureOfflinePrivacy => 'स्वतः गोपनीयम्';
 
   @override
   String get descFeatureOfflinePrivacy =>
-      'दण्डलेखानाम् अन्वीक्षणं विकोडनं विश्लेषणं च पूर्णतया भवतः दूरवाण्याम् एव। स्वतः कोऽपि दत्तांशः बहिः न प्रेष्यते।';
+      'सङ्केतानाम् अन्वीक्षणं विकोडनं विश्लेषणं च भवतः दूरवाण्याम् एव। अन्तर्जाल-सम्पर्कतन्तु-परीक्षाः चालिताः चेत् एव केवलं सम्पर्कतन्तुः भवता चितासु सेवासु प्रेष्यते।';
 
   @override
   String get labelFeatureOfflinePrivacyChip1 => 'दूरमापनं नास्ति';
@@ -2881,11 +2916,11 @@ class AppLocalizationsSa extends AppLocalizations {
   String get labelOnboardingSlide3Badge => 'अनुवर्तन-शून्यम्';
 
   @override
-  String get titleOnboardingSlide3 => '100% स्थानीय-गोपनीयता';
+  String get titleOnboardingSlide3 => 'स्वतः गोपनीयम्';
 
   @override
   String get bodyOnboardingSlide3 =>
-      'भवतः सङ्केतलेखाः वैयक्तिकविवरणानि च कदापि दूरभाषं न त्यजन्ति। अत्र न विश्लेषणानि, न विज्ञापनं, न च अनुवर्तकाः।';
+      'सङ्केतलेखाः इतिहासः कुञ्चिकाः च भवतः दूरभाषे एव तिष्ठन्ति। न विश्लेषणानि, न विज्ञापनानि, न अनुवर्तकाः। अन्तर्जाल-सम्पर्कतन्तु-परीक्षाः यावत् भवान् ताः न चालयति तावत् निष्क्रियाः; चालितासु केवलं सम्पर्कतन्तुः भवता चितासु सेवासु प्रेष्यते।';
 
   @override
   String get bodyOnboardingSlide3Bullet1 => 'गूढलिखितं स्थानिक-दत्तांशस्थानम्';
@@ -4710,4 +4745,29 @@ class AppLocalizationsSa extends AppLocalizations {
   String bodyHistoryRowMeta(String type, String time) {
     return '$type · $time';
   }
+
+  @override
+  String bodyVerdictMinorNotes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'गम्भीरः दोषः नास्ति ($count टिप्पण्यः)',
+      one: 'गम्भीरः दोषः नास्ति (1 टिप्पणी)',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get labelFormatAirQrStream => 'वायु-क्यूआर-प्रवाहः';
+
+  @override
+  String get errorCodeForgeLowContrast =>
+      'वर्णाः अतिसमीपाः। अन्वीक्षकाः इमं सङ्केतं पठितुं न शक्नुयुः।';
+
+  @override
+  String get errorCodeForgeInvertedColors =>
+      'कृष्णपृष्ठभूमौ शुभ्रः सङ्केतः। बहवः अन्वीक्षकाः इमं पठितुं न शक्नुवन्ति।';
+
+  @override
+  String get titleCodeForgeSafetyIssues => 'सम्पर्कतन्तु-दोषाः';
 }

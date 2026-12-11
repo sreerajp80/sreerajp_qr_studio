@@ -7,9 +7,11 @@ import 'package:sreerajp_qr_studio/core/logging/app_logger.dart';
 import 'package:sreerajp_qr_studio/models/encrypted_payload_data.dart';
 import 'package:sreerajp_qr_studio/models/safety_check_result.dart';
 import 'package:sreerajp_qr_studio/l10n/app_message_text.dart';
+import 'package:sreerajp_qr_studio/l10n/content_type_labels.dart';
 import 'package:sreerajp_qr_studio/l10n/gen/app_localizations.dart';
 import 'package:sreerajp_qr_studio/models/parsed_payload.dart';
 import 'package:sreerajp_qr_studio/providers/scan_provider.dart';
+import 'package:sreerajp_qr_studio/services/encrypted_payload_service.dart';
 import 'package:sreerajp_qr_studio/services/secret_masker.dart';
 import 'package:sreerajp_qr_studio/screens/widgets/wifi_action_card.dart';
 import 'package:sreerajp_qr_studio/screens/widgets/contact_action_card.dart';
@@ -27,6 +29,9 @@ import 'package:sreerajp_qr_studio/screens/widgets/isbn_action_card.dart';
 import 'package:sreerajp_qr_studio/screens/widgets/sticker_check_card.dart';
 import 'package:sreerajp_qr_studio/screens/widgets/dom_sandbox_preview_card.dart';
 import 'package:sreerajp_qr_studio/screens/widgets/url_verdict_card.dart';
+import 'package:sreerajp_qr_studio/screens/widgets/safety_check_tile.dart';
+import 'package:sreerajp_qr_studio/models/safety_level.dart';
+import 'package:sreerajp_qr_studio/widgets/safety_level_style.dart';
 import 'package:sreerajp_qr_studio/models/code_content_type.dart';
 import 'package:sreerajp_qr_studio/widgets/secure_screen.dart';
 
@@ -179,10 +184,16 @@ class _ResultScreenState extends State<ResultScreen> {
 
   Widget _buildVerdictCard(ScanProvider provider) {
     final l10n = AppLocalizations.of(context);
-    final ran = provider.safetyChecks.where((c) => !c.skipped).toList();
-    final failed = ran.where((c) => !c.passed).toList();
+    // Checks that could not finish say nothing about the link, so they are
+    // neither passed nor issues here (the details list still shows them).
+    final ran = provider.safetyChecks
+        .where((c) => !c.skipped && !c.isInconclusive)
+        .toList();
+    final failed = ran.where((c) => !c.passed).toList()
+      ..sort((a, b) => b.severity.index.compareTo(a.severity.index));
     return UrlVerdictCard(
       isLoading: provider.isLoading,
+      score: provider.currentSafetyScore,
       failedCount: failed.length,
       passedCount: ran.length - failed.length,
       ranCount: ran.length,
@@ -246,9 +257,10 @@ class _ResultScreenState extends State<ResultScreen> {
     final typeLabel = isStego
         ? l10n.labelResultTypeStego
         : (payload != null && payload is! GenericPayload)
-        ? payload.type.name.toUpperCase()
-        : provider.scanType?.name.toUpperCase() ??
-              l10n.labelResultTypeTextFallback;
+        ? payloadTypeLabel(l10n, payload.type)
+        : provider.scanType != null
+        ? contentTypeLabel(l10n, provider.scanType!)
+        : l10n.labelResultTypeTextFallback;
 
     return Card(
       elevation: 4,
@@ -613,6 +625,7 @@ class _ResultScreenState extends State<ResultScreen> {
     final l10n = AppLocalizations.of(context);
     final controller = TextEditingController();
     bool obscure = true;
+    String? emptyError;
     final isAirQr =
         provider.encryptedPayloadData?.containerType ==
         EncryptedContainerType.airQr;
@@ -620,77 +633,103 @@ class _ResultScreenState extends State<ResultScreen> {
     final passphrase = await showDialog<String>(
       context: context,
       builder: (context) => StatefulBuilder(
-        builder: (context, setDialogState) => AlertDialog(
-          title: Row(
-            children: [
-              const Icon(Icons.key, color: Colors.deepPurple),
-              const SizedBox(width: 8),
-              Text(
-                useBiometrics
-                    ? l10n.titleStegoDialogBiometric
-                    : (isAirQr
-                          ? l10n.labelAirQrCode
-                          : l10n.titleStegoDialogPassphrase),
-              ),
-            ],
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                useBiometrics
-                    ? l10n.bodyStegoDialogBiometric
-                    : (isAirQr
-                          ? l10n.bodyAirQrDetected
-                          : l10n.bodyStegoDialogPassphrase),
-                style: const TextStyle(fontSize: 13),
-              ),
-              const SizedBox(height: 16),
-              TextField(
-                controller: controller,
-                obscureText: obscure,
-                autofocus: true,
-                textCapitalization: isAirQr
-                    ? TextCapitalization.characters
-                    : TextCapitalization.none,
-                decoration: InputDecoration(
-                  labelText: isAirQr
-                      ? l10n.labelAirQrCode
-                      : l10n.labelStegoPassphrase,
-                  hintText: isAirQr ? l10n.helpAirQrCode : null,
-                  border: const OutlineInputBorder(),
-                  suffixIcon: IconButton(
-                    icon: Icon(
-                      obscure ? Icons.visibility : Icons.visibility_off,
-                    ),
-                    tooltip: obscure ? l10n.actionReveal : l10n.actionHide,
-                    onPressed: () {
-                      setDialogState(() {
-                        obscure = !obscure;
-                      });
-                    },
+        builder: (context, setDialogState) {
+          // An empty field keeps the dialog open and says why.
+          void submit() {
+            if (controller.text.isEmpty) {
+              setDialogState(() {
+                emptyError = isAirQr
+                    ? l10n.errorAirQrCodeEmpty
+                    : l10n.errorStegoPassphraseEmpty;
+              });
+              return;
+            }
+            Navigator.pop(context, controller.text);
+          }
+
+          return AlertDialog(
+            title: Row(
+              children: [
+                const Icon(Icons.key, color: Colors.deepPurple),
+                const SizedBox(width: 8),
+                // Long titles wrap instead of running off the dialog.
+                Expanded(
+                  child: Text(
+                    useBiometrics
+                        ? l10n.titleStegoDialogBiometric
+                        : (isAirQr
+                              ? l10n.labelAirQrCode
+                              : l10n.titleStegoDialogPassphrase),
                   ),
                 ),
-                onSubmitted: (val) => Navigator.pop(context, val),
+              ],
+            ),
+            content: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  useBiometrics
+                      ? l10n.bodyStegoDialogBiometric
+                      : (isAirQr
+                            ? l10n.bodyAirQrDetected
+                            : l10n.bodyStegoDialogPassphrase),
+                  style: const TextStyle(fontSize: 13),
+                ),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: controller,
+                  obscureText: obscure,
+                  enableSuggestions: false,
+                  autocorrect: false,
+                  autofocus: true,
+                  textCapitalization: isAirQr
+                      ? TextCapitalization.characters
+                      : TextCapitalization.none,
+                  decoration: InputDecoration(
+                    labelText: isAirQr
+                        ? l10n.labelAirQrCode
+                        : l10n.labelStegoPassphrase,
+                    hintText: isAirQr ? l10n.helpAirQrCode : null,
+                    errorText: emptyError,
+                    border: const OutlineInputBorder(),
+                    suffixIcon: IconButton(
+                      icon: Icon(
+                        obscure ? Icons.visibility : Icons.visibility_off,
+                      ),
+                      tooltip: obscure ? l10n.actionReveal : l10n.actionHide,
+                      onPressed: () {
+                        setDialogState(() {
+                          obscure = !obscure;
+                        });
+                      },
+                    ),
+                  ),
+                  onChanged: (_) {
+                    if (emptyError != null) {
+                      setDialogState(() => emptyError = null);
+                    }
+                  },
+                  onSubmitted: (_) => submit(),
+                ),
+              ],
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: Text(l10n.actionCancel),
+              ),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.deepPurple,
+                  foregroundColor: Colors.white,
+                ),
+                onPressed: submit,
+                child: Text(l10n.actionStegoUnlock),
               ),
             ],
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context),
-              child: Text(l10n.actionCancel),
-            ),
-            ElevatedButton(
-              style: ElevatedButton.styleFrom(
-                backgroundColor: Colors.deepPurple,
-                foregroundColor: Colors.white,
-              ),
-              onPressed: () => Navigator.pop(context, controller.text),
-              child: Text(l10n.actionStegoUnlock),
-            ),
-          ],
-        ),
+          );
+        },
       ),
     );
 
@@ -789,10 +828,13 @@ class _ResultScreenState extends State<ResultScreen> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
 
-    final hasIssues = provider.safetyChecks.any((check) => !check.passed);
-    final failedChecks = provider.safetyChecks
-        .where((check) => !check.passed)
-        .toList();
+    final findings = provider.safetyChecks.where((c) => c.isFinding).toList();
+    final hasIssues = findings.isNotEmpty;
+    final style = SafetyLevelStyle.of(provider.currentSafetyLevel);
+    // Real findings first (most serious on top), then checks that could not
+    // finish.
+    final failedChecks = provider.safetyChecks.where((c) => !c.passed).toList()
+      ..sort((a, b) => b.severity.index.compareTo(a.severity.index));
     final passedChecks = provider.safetyChecks
         .where((check) => check.passed && !check.skipped)
         .toList();
@@ -807,11 +849,9 @@ class _ResultScreenState extends State<ResultScreen> {
       elevation: 4,
       color: isNeutral
           ? null
-          : isDark
-          ? (provider.isLoading
-                ? const Color(0xFF0D253F)
-                : const Color(0xFF3F0D0D))
-          : (provider.isLoading ? Colors.blue[50] : Colors.red[50]),
+          : provider.isLoading
+          ? (isDark ? const Color(0xFF0D253F) : Colors.blue[50])
+          : style.background(isDark),
       child: Padding(
         padding: const EdgeInsets.all(16.0),
         child: Column(
@@ -828,9 +868,9 @@ class _ResultScreenState extends State<ResultScreen> {
                   )
                 else
                   Icon(
-                    hasIssues ? Icons.warning : Icons.fact_check_outlined,
+                    hasIssues ? style.icon : Icons.fact_check_outlined,
                     color: hasIssues
-                        ? Colors.red
+                        ? style.soft(isDark)
                         : theme.colorScheme.onSurfaceVariant,
                     size: 32,
                   ),
@@ -850,22 +890,18 @@ class _ResultScreenState extends State<ResultScreen> {
                           fontSize: 16,
                           color: isNeutral
                               ? theme.colorScheme.onSurface
-                              : isDark
-                              ? (provider.isLoading
-                                    ? Colors.blue[200]
-                                    : Colors.red[200])
-                              : (provider.isLoading
-                                    ? Colors.blue[700]
-                                    : Colors.red[700]),
+                              : provider.isLoading
+                              ? (isDark ? Colors.blue[200] : Colors.blue[700])
+                              : style.strong(isDark),
                         ),
                       ),
                       if (hasIssues && !provider.isLoading) ...[
                         const SizedBox(height: 4),
                         Text(
-                          l10n.bodySafetyIssuesDetected(failedChecks.length),
+                          l10n.bodySafetyIssuesDetected(findings.length),
                           style: TextStyle(
                             fontSize: 14,
-                            color: isDark ? Colors.red[300] : Colors.red[600],
+                            color: style.soft(isDark),
                           ),
                         ),
                       ],
@@ -1033,85 +1069,37 @@ class _ResultScreenState extends State<ResultScreen> {
     );
   }
 
-  Widget _buildDetailedCheckItem(SafetyCheckResult check) {
-    final l10n = AppLocalizations.of(context);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: isDark
-            ? (check.passed ? const Color(0xFF0D3F1B) : const Color(0xFF3F0D0D))
-            : (check.passed ? Colors.green[50] : Colors.red[50]),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(
-          color: isDark
-              ? (check.passed ? Colors.green[800]! : Colors.red[800]!)
-              : (check.passed ? Colors.green[200]! : Colors.red[200]!),
-        ),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(
-            check.passed ? Icons.check_circle : Icons.error,
-            size: 20,
-            color: isDark
-                ? (check.passed ? Colors.green[300] : Colors.red[300])
-                : (check.passed ? Colors.green[700] : Colors.red[700]),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  appMessageText(l10n, check.checkName),
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: isDark
-                        ? (check.passed ? Colors.green[200] : Colors.red[200])
-                        : (check.passed ? Colors.green[900] : Colors.red[900]),
-                  ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  appMessageText(l10n, check.message),
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: isDark
-                        ? (check.passed ? Colors.green[300] : Colors.red[300])
-                        : (check.passed ? Colors.green[800] : Colors.red[800]),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _buildDetailedCheckItem(SafetyCheckResult check) =>
+      SafetyCheckTile(check: check);
 
   /// Works out how risky opening the link looks, from results the provider
   /// already holds.
   _OpenRisk _openRiskFor(ScanProvider p) {
-    final failed = p.safetyChecks.where((c) => !c.passed).length;
     final sandboxUnsafe = p.domSandboxResult?.isSafe == false;
-    if (sandboxUnsafe || failed >= 2) {
-      return _OpenRisk.danger;
+    switch (p.currentSafetyLevel) {
+      case SafetyLevel.danger:
+        return _OpenRisk.danger;
+      case SafetyLevel.caution:
+        return _OpenRisk.warning;
+      case SafetyLevel.safe:
+        return sandboxUnsafe ? _OpenRisk.warning : _OpenRisk.safe;
     }
-    if (failed > 0 || !p.isSafeUrl) {
-      return _OpenRisk.warning;
-    }
-    return _OpenRisk.safe;
   }
 
-  bool _canDecrypt(ScanProvider p) =>
-      !p.isStegoQr ||
-      !(p.encryptedPayloadData?.isUnlocked ??
-          p.stegoQrData?.isUnlocked ??
-          false);
+  /// "Decrypt" is offered only for content that looks encrypted: a locked
+  /// StegoQR or encrypted container, or a long single block of Base64/hex
+  /// text that is not a known type (Wi-Fi, contact, link, ...).
+  bool _canDecrypt(ScanProvider p) {
+    final unlocked =
+        p.encryptedPayloadData?.isUnlocked ??
+        p.stegoQrData?.isUnlocked ??
+        false;
+    if (p.isStegoQr || p.encryptedPayloadData != null) return !unlocked;
+    if (p.isUrl) return false;
+    final payload = p.parsedPayload;
+    if (payload != null && payload is! GenericPayload) return false;
+    return EncryptedPayloadService.looksLikeCiphertext(p.scanResult ?? '');
+  }
 
   Widget _buildBottomBar(
     BuildContext context,
@@ -1139,12 +1127,17 @@ class _ResultScreenState extends State<ResultScreen> {
                   Expanded(
                     child: OutlinedButton.icon(
                       icon: Icon(_isCopied ? Icons.check : Icons.content_copy),
+                      // A short label fits narrow screens in every language;
+                      // TalkBack still reads the full name.
                       label: Text(
-                        _isCopied
-                            ? l10n.labelCopied
+                        _isCopied ? l10n.labelCopied : l10n.actionResultCopy,
+                        semanticsLabel: _isCopied
+                            ? null
                             : (provider.isStegoQr
                                   ? l10n.actionResultCopyDecoyText
                                   : l10n.actionResultCopyText),
+                        maxLines: 2,
+                        textAlign: TextAlign.center,
                         overflow: TextOverflow.ellipsis,
                       ),
                       style: OutlinedButton.styleFrom(
@@ -1158,9 +1151,12 @@ class _ResultScreenState extends State<ResultScreen> {
                     child: OutlinedButton.icon(
                       icon: const Icon(Icons.share),
                       label: Text(
-                        provider.isStegoQr
+                        l10n.actionResultShare,
+                        semanticsLabel: provider.isStegoQr
                             ? l10n.actionResultShareDecoyText
                             : l10n.actionResultShareText,
+                        maxLines: 2,
+                        textAlign: TextAlign.center,
                         overflow: TextOverflow.ellipsis,
                       ),
                       style: OutlinedButton.styleFrom(
@@ -1307,6 +1303,7 @@ class _ResultScreenState extends State<ResultScreen> {
     final ivController = TextEditingController();
     String selectedMode = 'auto';
     bool showAdvanced = false;
+    bool obscureKey = true;
     String? decryptedResult;
     String? errorText;
 
@@ -1387,11 +1384,27 @@ class _ResultScreenState extends State<ResultScreen> {
                   const SizedBox(height: 12),
 
                   // Passphrase field
+                  // Hidden by default, and the keyboard must never learn it
+                  // (no suggestions, no autocorrect), even when shown.
                   TextField(
                     controller: keyController,
+                    obscureText: obscureKey,
+                    enableSuggestions: false,
+                    autocorrect: false,
+                    keyboardType: TextInputType.visiblePassword,
                     decoration: InputDecoration(
                       labelText: l10n.labelStegoPassphrase,
                       border: const OutlineInputBorder(),
+                      suffixIcon: IconButton(
+                        icon: Icon(
+                          obscureKey ? Icons.visibility : Icons.visibility_off,
+                        ),
+                        tooltip: obscureKey
+                            ? l10n.actionReveal
+                            : l10n.actionHide,
+                        onPressed: () =>
+                            setSheetState(() => obscureKey = !obscureKey),
+                      ),
                     ),
                   ),
                   const SizedBox(height: 8),
@@ -1529,7 +1542,7 @@ class _ResultScreenState extends State<ResultScreen> {
     final l10n = AppLocalizations.of(context);
     final scanProvider = Provider.of<ScanProvider>(context, listen: false);
     final failedCount = scanProvider.safetyChecks
-        .where((check) => !check.passed)
+        .where((check) => check.isFinding)
         .length;
     final risk = _openRiskFor(scanProvider);
     final hasIssues = risk != _OpenRisk.safe;
@@ -1541,7 +1554,11 @@ class _ResultScreenState extends State<ResultScreen> {
           children: [
             Icon(
               hasIssues ? Icons.warning : Icons.info_outline,
-              color: hasIssues ? Colors.red : Colors.orange,
+              color: risk == _OpenRisk.danger
+                  ? Colors.red
+                  : hasIssues
+                  ? Colors.amber[800]
+                  : Theme.of(context).colorScheme.primary,
             ),
             const SizedBox(width: 8),
             Flexible(
@@ -1574,7 +1591,9 @@ class _ResultScreenState extends State<ResultScreen> {
             ElevatedButton(
               onPressed: () => Navigator.pop(context, true),
               style: ElevatedButton.styleFrom(
-                backgroundColor: hasIssues ? Colors.amber[800] : Colors.orange,
+                backgroundColor: hasIssues
+                    ? Colors.amber[800]
+                    : Theme.of(context).colorScheme.primary,
                 foregroundColor: Colors.white,
               ),
               child: Text(l10n.actionOpenAnyway),

@@ -247,6 +247,36 @@ void main() {
         expect(find.byType(HistoryDetailSheet), findsNothing);
       });
 
+      testWidgets('HistoryDetailSheet fits a narrow phone with local chips', (
+        tester,
+      ) async {
+        // A 360 dp phone: the long Malayalam title used to push the close
+        // button off screen. Any overflow fails the test.
+        tester.view.physicalSize = const Size(360 * 3, 800 * 3);
+        tester.view.devicePixelRatio = 3;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          buildTestApp(
+            locale: locale,
+            home: _sheetLauncher(
+              HistoryDetailSheet(record: _record(), onSave: (_, _) {}),
+            ),
+          ),
+        );
+        await _open(tester);
+
+        expect(tester.takeException(), isNull);
+        final close = find.byTooltip(l10n.actionClose);
+        expect(close, findsOneWidget);
+        final closeBox = tester.getRect(close);
+        expect(closeBox.right, lessThanOrEqualTo(360));
+        // Chips show localized names, not the stored raw words.
+        expect(find.text(l10n.labelHistoryTypeUrl), findsOneWidget);
+        expect(find.text(l10n.labelFormatQrCode), findsOneWidget);
+        expect(find.text('URL'), findsNothing);
+        expect(find.text('qrCode'), findsNothing);
+      });
+
       testWidgets('PdfScanResultsSheet lists codes and selects one', (
         tester,
       ) async {
@@ -277,7 +307,8 @@ void main() {
         await tester.tap(find.text('Plain text code'));
         await tester.pumpAndSettle();
         expect(selected?.pageNumber, 3);
-        expect(find.byType(PdfScanResultsSheet), findsNothing);
+        // The list stays open, so Back returns to it and Save all is kept.
+        expect(find.byType(PdfScanResultsSheet), findsOneWidget);
       });
 
       testWidgets('PdfScanResultsSheet saves all codes to history', (
@@ -306,6 +337,67 @@ void main() {
           'Plain text code',
         ]);
         expect(find.text(l10n.bodyPdfSavedToHistory(2)), findsOneWidget);
+      });
+
+      testWidgets('Save all skips the code that was already opened', (
+        tester,
+      ) async {
+        final db = _FakeHistoryDatabaseService();
+        await tester.pumpWidget(
+          buildTestApp(
+            locale: locale,
+            providers: [
+              ChangeNotifierProvider(
+                create: (_) => HistoryProvider(dbService: db),
+              ),
+            ],
+            home: _sheetLauncher(
+              PdfScanResultsSheet(pdfBarcodes: _pdfBarcodes, onSelect: (_) {}),
+            ),
+          ),
+        );
+        await _open(tester);
+
+        // Opening an item saves it through the normal scan path (not here).
+        await tester.tap(find.text('Plain text code'));
+        await tester.pumpAndSettle();
+        expect(find.text(l10n.actionPdfSaveAll(1)), findsOneWidget);
+
+        await tester.tap(find.text(l10n.actionPdfSaveAll(1)));
+        await tester.pumpAndSettle();
+        expect(db.stored.map((r) => r.rawContent), ['https://example.com/a']);
+        expect(find.text(l10n.bodyPdfSavedToHistory(1)), findsOneWidget);
+      });
+
+      testWidgets('Save all is greyed out once every code is opened', (
+        tester,
+      ) async {
+        await tester.pumpWidget(
+          buildTestApp(
+            locale: locale,
+            providers: [
+              ChangeNotifierProvider(
+                create: (_) =>
+                    HistoryProvider(dbService: _FakeHistoryDatabaseService()),
+              ),
+            ],
+            home: _sheetLauncher(
+              PdfScanResultsSheet(pdfBarcodes: _pdfBarcodes, onSelect: (_) {}),
+            ),
+          ),
+        );
+        await _open(tester);
+
+        await tester.tap(find.text('Plain text code'));
+        await tester.tap(find.text('https://example.com/a'));
+        await tester.pumpAndSettle();
+
+        final button = find.ancestor(
+          of: find.text(l10n.labelPdfAllSaved),
+          matching: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+        );
+        expect(button, findsOneWidget);
+        expect(tester.widget<ButtonStyleButton>(button).onPressed, isNull);
       });
 
       testWidgets('ExportImportDialog asks for missing input', (tester) async {
@@ -345,6 +437,7 @@ void main() {
         await tester.tap(backup);
         await tester.pump();
         expect(find.text(l10n.errorExportPassphraseRequired), findsOneWidget);
+        expect(find.byType(SnackBar), findsNothing);
         // Clear that message, so the next one can show.
         ScaffoldMessenger.of(tester.element(find.byType(ExportImportDialog)))
             .removeCurrentSnackBar();
@@ -362,7 +455,10 @@ void main() {
         await tester.ensureVisible(restore);
         await tester.tap(restore);
         await tester.pump();
-        expect(find.text(l10n.errorRestoreFieldsRequired), findsOneWidget);
+        // Shown under both empty fields, inside the dialog (a SnackBar
+        // would be hidden behind it).
+        expect(find.text(l10n.errorRestoreFieldsRequired), findsNWidgets(2));
+        expect(find.byType(SnackBar), findsNothing);
 
         // Close.
         final close = find.text(l10n.actionClose);

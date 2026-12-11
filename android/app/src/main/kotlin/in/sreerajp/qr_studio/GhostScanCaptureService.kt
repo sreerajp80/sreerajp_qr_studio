@@ -297,7 +297,8 @@ class GhostScanCaptureService : Service() {
 
     private fun stopForegroundAndSelf() {
         handler.post {
-            if (fromBubble) ScanBubbleService.showAgain(this)
+            // The bubble is hidden for every capture source (GhostScanActivity).
+            ScanBubbleService.showAgain(this)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
                 stopForeground(STOP_FOREGROUND_REMOVE)
             } else {

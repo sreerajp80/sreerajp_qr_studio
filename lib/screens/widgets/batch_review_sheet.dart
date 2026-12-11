@@ -11,6 +11,7 @@ import 'package:sreerajp_qr_studio/models/history_report_labels.dart';
 import 'package:sreerajp_qr_studio/providers/batch_scan_provider.dart';
 import 'package:sreerajp_qr_studio/providers/history_provider.dart';
 import 'package:sreerajp_qr_studio/widgets/plain_text_export_confirm.dart';
+import 'package:sreerajp_qr_studio/widgets/safety_level_style.dart';
 import 'package:sreerajp_qr_studio/widgets/secure_screen.dart';
 
 /// Modal bottom sheet allowing review, management, detail inspection, and multi-format export
@@ -300,12 +301,10 @@ class BatchReviewSheet extends StatelessWidget {
                 Row(
                   children: [
                     Icon(
-                      item.isSafeUrl == true
-                          ? Icons.verified_user_outlined
-                          : Icons.gpp_maybe_outlined,
-                      color: item.isSafeUrl == true
-                          ? Colors.green
-                          : Colors.amber,
+                      SafetyLevelStyle.ofScore(item.safetyScore).icon,
+                      color: SafetyLevelStyle.ofScore(item.safetyScore)
+                          .tone
+                          .shade700,
                     ),
                     const SizedBox(width: 8),
                     Text(
@@ -321,19 +320,16 @@ class BatchReviewSheet extends StatelessWidget {
                         vertical: 2,
                       ),
                       decoration: BoxDecoration(
-                        color:
-                            (item.isSafeUrl == true
-                                    ? Colors.green
-                                    : Colors.amber)
-                                .withValues(alpha: 0.2),
+                        color: SafetyLevelStyle.ofScore(item.safetyScore).tone
+                            .withValues(alpha: 0.2),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
                         '${item.safetyScore}%',
                         style: TextStyle(
-                          color: item.isSafeUrl == true
-                              ? Colors.green
-                              : Colors.amber,
+                          color: SafetyLevelStyle.ofScore(item.safetyScore)
+                              .tone
+                              .shade800,
                           fontWeight: FontWeight.bold,
                         ),
                       ),
@@ -716,13 +712,14 @@ class BatchReviewSheet extends StatelessWidget {
                                                 )
                                               else
                                                 Icon(
-                                                  item.isSafeUrl == true
-                                                      ? Icons.verified_user
-                                                      : Icons.warning_amber,
+                                                  SafetyLevelStyle.ofScore(
+                                                    item.safetyScore,
+                                                  ).icon,
                                                   size: 14,
-                                                  color: item.isSafeUrl == true
-                                                      ? Colors.green
-                                                      : Colors.amber,
+                                                  color:
+                                                      SafetyLevelStyle.ofScore(
+                                                        item.safetyScore,
+                                                      ).tone.shade700,
                                                 ),
                                             ],
                                           ],

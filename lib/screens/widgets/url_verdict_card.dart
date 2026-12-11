@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:sreerajp_qr_studio/l10n/gen/app_localizations.dart';
+import 'package:sreerajp_qr_studio/models/safety_level.dart';
+import 'package:sreerajp_qr_studio/widgets/safety_level_style.dart';
 
 /// Short safety verdict for a scanned link, shown near the top of the result
 /// screen so the user sees it next to the actions. The full check list lives
@@ -7,8 +9,12 @@ import 'package:sreerajp_qr_studio/l10n/gen/app_localizations.dart';
 class UrlVerdictCard extends StatelessWidget {
   final bool isLoading;
 
-  /// Number of checks that failed.
+  /// Number of real findings (failed checks that did finish).
   final int failedCount;
+
+  /// Safety score, 0 to 100. Its [SafetyLevel] sets the card colour, the
+  /// same rule History uses.
+  final int score;
 
   /// Number of checks that ran and passed (skipped checks not counted).
   final int passedCount;
@@ -29,6 +35,7 @@ class UrlVerdictCard extends StatelessWidget {
     required this.passedCount,
     required this.ranCount,
     required this.activeProbing,
+    this.score = 100,
     this.firstFailedName,
     this.onSeeDetails,
   });
@@ -38,26 +45,24 @@ class UrlVerdictCard extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final hasIssues = failedCount > 0;
+    final level = SafetyLevel.fromScore(score);
+    final style = SafetyLevelStyle.of(level);
 
-    final MaterialColor tone = isLoading
-        ? Colors.blue
-        : (hasIssues ? Colors.red : Colors.green);
+    final MaterialColor tone = isLoading ? Colors.blue : style.tone;
     final Color background = isDark
-        ? (isLoading
-              ? const Color(0xFF0D253F)
-              : hasIssues
-              ? const Color(0xFF3F0D0D)
-              : const Color(0xFF0D3F1B))
+        ? (isLoading ? const Color(0xFF0D253F) : style.background(isDark))
         : tone[50]!;
     final Color border = isDark ? tone[700]! : tone[200]!;
-    final Color strong = isDark ? tone[200]! : tone[800]!;
-    final Color soft = isDark ? tone[300]! : tone[700]!;
+    final Color strong = isDark ? tone[200]! : tone[900]!;
+    final Color soft = isDark ? tone[300]! : tone[800]!;
 
     final headline = isLoading
         ? l10n.bodyVerdictChecking
-        : hasIssues
-        ? l10n.bodyVerdictIssuesFound(failedCount)
-        : l10n.bodyVerdictNoIssues;
+        : !hasIssues
+        ? l10n.bodyVerdictNoIssues
+        : level == SafetyLevel.safe
+        ? l10n.bodyVerdictMinorNotes(failedCount)
+        : l10n.bodyVerdictIssuesFound(failedCount);
 
     return Container(
       width: double.infinity,
@@ -80,11 +85,7 @@ class UrlVerdictCard extends StatelessWidget {
               ),
             )
           else
-            Icon(
-              hasIssues ? Icons.warning_amber_rounded : Icons.verified_user,
-              color: soft,
-              size: 28,
-            ),
+            Icon(style.icon, color: soft, size: 28),
           const SizedBox(width: 12),
           Expanded(
             child: Column(
@@ -107,6 +108,15 @@ class UrlVerdictCard extends StatelessWidget {
                 ],
                 if (!isLoading) ...[
                   const SizedBox(height: 4),
+                  Text(
+                    l10n.labelHistorySafetyBadge(score),
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                      color: strong,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
                   Text(
                     '${l10n.bodyVerdictChecksPassed(passedCount, ranCount)}'
                     ' · '

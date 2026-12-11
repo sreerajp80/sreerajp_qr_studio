@@ -5,8 +5,10 @@ import 'package:sreerajp_qr_studio/models/safety_check_result.dart';
 import 'package:sreerajp_qr_studio/providers/history_provider.dart';
 import 'package:sreerajp_qr_studio/services/history_export_service.dart';
 import 'package:sreerajp_qr_studio/services/payload_parser_service.dart';
+import 'package:sreerajp_qr_studio/models/safety_level.dart';
 import 'package:sreerajp_qr_studio/services/url_safety_service.dart';
 import 'package:sreerajp_qr_studio/models/code_content_type.dart';
+import 'package:sreerajp_qr_studio/models/code_format.dart';
 
 /// Provider managing Continuous Batch Scan Mode state, queuing, deduplication,
 /// background 6-layer URL safety verification, and batch export formatting.
@@ -80,8 +82,9 @@ class BatchScanProvider extends ChangeNotifier {
   /// If it contains a URL, triggers background 6-layer URL safety verification.
   Future<BatchScanItem?> addBarcode(
     String rawValue,
-    CodeContentType format,
-  ) async {
+    CodeContentType format, {
+    CodeFormat codeFormat = CodeFormat.unknown,
+  }) async {
     if (!canAccept(rawValue)) return null;
 
     final now = DateTime.now();
@@ -97,6 +100,7 @@ class BatchScanProvider extends ChangeNotifier {
       timestamp: now,
       rawValue: rawValue,
       format: format,
+      codeFormat: codeFormat,
       parsedPayload: parsed,
       isUrl: isUrl,
       isAnalyzing: isUrl,
@@ -117,9 +121,8 @@ class BatchScanProvider extends ChangeNotifier {
   Future<void> _runBackgroundUrlSafety(String itemId, String url) async {
     try {
       final checks = await _urlSafetyService.runAllChecks(url);
-      final failedChecks = checks.where((c) => !c.passed).length;
-      final isSafe = failedChecks == 0;
       final score = UrlSafetyService.safetyScoreOf(checks);
+      final isSafe = SafetyLevel.fromScore(score) == SafetyLevel.safe;
 
       final index = _batchItems.indexWhere((i) => i.id == itemId);
       if (index != -1) {

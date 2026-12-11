@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:sreerajp_qr_studio/models/ar_code_target.dart';
 import 'package:sreerajp_qr_studio/services/ar_spatial_service.dart';
+import 'package:sreerajp_qr_studio/models/safety_level.dart';
 import 'package:sreerajp_qr_studio/services/url_safety_service.dart';
 import 'package:sreerajp_qr_studio/models/code_content_type.dart';
 import 'package:sreerajp_qr_studio/models/scan_frame_result.dart';
@@ -130,7 +131,8 @@ class ArCodevisionProvider with ChangeNotifier {
   Future<void> _verifyTargetSafety(String targetId, String url) async {
     try {
       final results = await _urlSafetyService.runAllChecks(url);
-      final isSafe = results.every((r) => r.passed);
+      final isSafe =
+          UrlSafetyService.safetyLevelOf(results) == SafetyLevel.safe;
 
       final index = _targets.indexWhere((t) => t.id == targetId);
       if (index >= 0) {

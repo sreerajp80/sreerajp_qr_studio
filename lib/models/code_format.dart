@@ -70,6 +70,40 @@ enum CodeFormat {
       this == CodeFormat.upcA ||
       this == CodeFormat.upcE;
 
+  /// The international standard name of the symbology (ISO/IEC, GS1).
+  /// These names are the same in every language, like protocol tokens, so
+  /// they are not translated. `null` for [unknown]. QR Code has a localized
+  /// label in the ARB files; screens use that one for [qrCode].
+  String? get symbologyName => switch (this) {
+    CodeFormat.unknown => null,
+    CodeFormat.qrCode => 'QR Code',
+    CodeFormat.microQrCode => 'Micro QR',
+    CodeFormat.rmqrCode => 'rMQR',
+    CodeFormat.dataMatrix => 'Data Matrix',
+    CodeFormat.aztec => 'Aztec',
+    CodeFormat.pdf417 => 'PDF417',
+    CodeFormat.maxiCode => 'MaxiCode',
+    CodeFormat.code128 => 'Code 128',
+    CodeFormat.code39 => 'Code 39',
+    CodeFormat.code93 => 'Code 93',
+    CodeFormat.codabar => 'Codabar',
+    CodeFormat.ean8 => 'EAN-8',
+    CodeFormat.ean13 => 'EAN-13',
+    CodeFormat.upcA => 'UPC-A',
+    CodeFormat.upcE => 'UPC-E',
+    CodeFormat.itf => 'ITF',
+    CodeFormat.dataBar => 'DataBar',
+  };
+
+  /// The format stored under [name] in history, or `null` when [name] is not
+  /// a known format (older rows stored the content type there).
+  static CodeFormat? tryParse(String name) {
+    for (final format in CodeFormat.values) {
+      if (format.name == name) return format;
+    }
+    return null;
+  }
+
   /// Returns the format for a native bit, or [CodeFormat.unknown].
   static CodeFormat fromNativeBit(int bit) {
     for (final format in CodeFormat.values) {

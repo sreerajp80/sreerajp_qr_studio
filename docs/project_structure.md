@@ -73,7 +73,8 @@ sreerajp_qr_studio/
 |   |   |-- code_format.dart         # Barcode symbologies (native bit mapping)
 |   |   |-- code_content_type.dart   # URL / Wi-Fi / contact / product … categories
 |   |   |-- decode_profile.dart      # fast / live / thorough decode effort
-|   |   |-- safety_check_result.dart # URL safety check results
+|   |   |-- safety_check_result.dart # URL safety check results and finding severity
+|   |   |-- safety_level.dart        # Safe / caution / danger bands for a score
 |   |   |-- ghost_scan_capture.dart  # One screen capture (path, fromBubble, blocked)
 |   |   |-- scan_history_item.dart   # SQLite history record model
 |   |   |-- air_qr_frame.dart        # Optical stream frame (data or parity)
@@ -109,6 +110,7 @@ sreerajp_qr_studio/
 |   |   |-- data_wipe_service.dart   # "Delete all data": every local store (security §13)
 |   |   |-- passphrase_cipher.dart   # PBKDF2 + AES-GCM for backups and AirQR sync (security §6.3)
 |   |   |-- screen_security_service.dart # FLAG_SECURE counter over the window channel
+|   |   |-- keep_screen_on_service.dart # FLAG_KEEP_SCREEN_ON counter (AirQR)
 |   |   |-- barcode_content_classifier.dart # Offline content-type classification
 |   |   |-- open_source_licenses.dart # Registers native code licences on the licence page
 |   |   |-- url_safety_service.dart  # 6-check URL safety algorithms
@@ -124,6 +126,7 @@ sreerajp_qr_studio/
 |   |   |-- app_restart_scope.dart   # Rebuilds the app tree after "Delete all data"
 |   |   |-- plain_text_export_confirm.dart # Warning before an unencrypted export
 |   |   |-- secure_screen.dart       # FLAG_SECURE while a sensitive screen is open
+|   |   |-- safety_level_style.dart  # One colour and icon per safety band
 |   |   |-- safe_error_fallback.dart # Release fallback for a widget that failed to build
 |   |   |-- made_with_love.dart      # Signature footer badge (on, per the project profile)
 |   |   |-- focus_ring_widget.dart   # Tap-to-focus camera ring animation

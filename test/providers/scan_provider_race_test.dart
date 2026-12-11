@@ -83,7 +83,8 @@ void main() {
   });
 
   group('ScanProvider checkUrlSafety score', () {
-    test('returns the share of checks that passed', () async {
+    // The failing check is a plain finding (medium, 25 points).
+    test('returns 100 minus the points of each finding', () async {
       final safety = _ControlledSafetyService();
       final provider = ScanProvider(urlSafetyService: safety);
       const link = 'https://a.example/';
@@ -96,9 +97,9 @@ void main() {
         _result(passed: false),
       ]);
 
-      expect(await check, 50);
-      expect(provider.currentSafetyScore, 50);
-      expect(provider.createScanRecord()!.safetyScore, 50);
+      expect(await check, 75);
+      expect(provider.currentSafetyScore, 75);
+      expect(provider.createScanRecord()!.safetyScore, 75);
       provider.dispose();
     });
 

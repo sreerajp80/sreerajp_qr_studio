@@ -13,6 +13,10 @@ class ScanRecord {
   final String id;
   final DateTime timestamp;
   final String rawContent;
+
+  /// Stored [barcodeFormat] of an AirQR stream (not a single symbology).
+  static const String airQrStreamFormat = 'airQrStream';
+
   final String barcodeFormat;
   final String category; // 'url', 'wifi', 'contact', 'text', 'barcode', 'geo', 'event', 'totp'
   final String? imageThumbnail; // Base64 thumbnail or local path

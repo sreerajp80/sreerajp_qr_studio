@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:qr/qr.dart';
@@ -5,6 +7,8 @@ import 'package:sreerajp_qr_studio/models/app_message.dart';
 import 'package:sreerajp_qr_studio/models/code_forge_config.dart';
 import 'package:sreerajp_qr_studio/models/location_result.dart';
 import 'package:sreerajp_qr_studio/models/safety_check_result.dart';
+import 'package:sreerajp_qr_studio/models/safety_level.dart';
+import 'package:sreerajp_qr_studio/services/url_safety_service.dart';
 import 'package:sreerajp_qr_studio/services/code_forge_service.dart';
 import 'package:sreerajp_qr_studio/services/location_service.dart';
 
@@ -24,25 +28,63 @@ class CodeForgeProvider extends ChangeNotifier {
   bool _isExporting = false;
   bool _isFetchingLocation = false;
 
+  /// How long typing must pause before the QR preview is rebuilt. Taps on
+  /// colours and shapes stay instant; only text edits wait.
+  final Duration matrixDelay;
+  Timer? _matrixTimer;
+
   CodeForgeProvider({
     CodeForgeService? service,
     LocationService? locationService,
+    this.matrixDelay = const Duration(milliseconds: 300),
   }) : _service = service ?? CodeForgeService(),
        _locationService = locationService ?? LocationService() {
     _refreshQrMatrix();
   }
 
+  @override
+  void dispose() {
+    _matrixTimer?.cancel();
+    super.dispose();
+  }
+
+  /// Rebuilds the QR preview [matrixDelay] after the last text change, so
+  /// fast typing builds it once, not once per key.
+  void _scheduleMatrixRefresh() {
+    _matrixTimer?.cancel();
+    if (matrixDelay == Duration.zero) {
+      _refreshQrMatrix();
+      return;
+    }
+    _matrixTimer = Timer(matrixDelay, () {
+      _refreshQrMatrix();
+      notifyListeners();
+    });
+  }
+
+  /// Warning when the chosen colours may not scan (too little contrast, or a
+  /// light code on a dark background). `null` when the colours are fine.
+  AppMessage? get colorWarning => _service.colorWarning(_config);
+
   CodeForgeConfig get config => _config;
   QrImage? get qrImage => _cachedQrImage;
   List<SafetyCheckResult>? get safetyResults => _safetyResults;
   bool get isUrlSafe =>
-      _safetyResults != null && _safetyResults!.every((r) => r.passed);
+      _safetyResults != null &&
+      UrlSafetyService.safetyLevelOf(_safetyResults!) == SafetyLevel.safe;
+
+  /// Score of the last check, or null before the first check.
+  int? get safetyScore => _safetyResults == null
+      ? null
+      : UrlSafetyService.safetyScoreOf(_safetyResults!);
+
+  /// The real findings of the last check (see [SafetyCheckResult.isFinding]).
+  List<SafetyCheckResult> get safetyFindings =>
+      _safetyResults?.where((r) => r.isFinding).toList() ?? const [];
   bool get isCheckingSafety => _isCheckingSafety;
 
-  /// Number of link safety checks that did not pass in the last check.
-  /// Skipped checks count as passed, the same as [isUrlSafe].
-  int get safetyIssueCount =>
-      _safetyResults?.where((r) => !r.passed).length ?? 0;
+  /// Number of real findings in the last check ([safetyFindings]).
+  int get safetyIssueCount => safetyFindings.length;
   bool get isExporting => _isExporting;
   bool get isFetchingLocation => _isFetchingLocation;
 
@@ -51,6 +93,7 @@ class CodeForgeProvider extends ChangeNotifier {
   bool get isValid => validationError == null;
 
   void _refreshQrMatrix() {
+    _matrixTimer?.cancel();
     if (_config.barcodeType == CodeForgeBarcodeType.qrCode) {
       final payload = payloadString;
       if (payload.isNotEmpty) {
@@ -112,7 +155,7 @@ class CodeForgeProvider extends ChangeNotifier {
   void updateRawContent(String content) {
     _config = _config.copyWith(rawContent: content);
     _safetyResults = null;
-    _refreshQrMatrix();
+    _scheduleMatrixRefresh();
     notifyListeners();
   }
 
@@ -128,7 +171,7 @@ class CodeForgeProvider extends ChangeNotifier {
       wifiSecurity: security,
       wifiHidden: hidden,
     );
-    _refreshQrMatrix();
+    _scheduleMatrixRefresh();
     notifyListeners();
   }
 
@@ -148,7 +191,7 @@ class CodeForgeProvider extends ChangeNotifier {
       contactTitle: title,
       contactUrl: url,
     );
-    _refreshQrMatrix();
+    _scheduleMatrixRefresh();
     notifyListeners();
   }
 
@@ -159,13 +202,13 @@ class CodeForgeProvider extends ChangeNotifier {
       upiAmount: amount,
       upiNote: note,
     );
-    _refreshQrMatrix();
+    _scheduleMatrixRefresh();
     notifyListeners();
   }
 
   void updateSms({String? phone, String? message}) {
     _config = _config.copyWith(smsPhone: phone, smsMessage: message);
-    _refreshQrMatrix();
+    _scheduleMatrixRefresh();
     notifyListeners();
   }
 
@@ -175,13 +218,13 @@ class CodeForgeProvider extends ChangeNotifier {
       emailSubject: subject,
       emailBody: body,
     );
-    _refreshQrMatrix();
+    _scheduleMatrixRefresh();
     notifyListeners();
   }
 
   void updateGeo({String? lat, String? lng}) {
     _config = _config.copyWith(geoLat: lat, geoLng: lng);
-    _refreshQrMatrix();
+    _scheduleMatrixRefresh();
     notifyListeners();
   }
 

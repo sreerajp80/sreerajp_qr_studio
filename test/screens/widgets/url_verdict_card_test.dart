@@ -57,6 +57,7 @@ void main() {
           failedCount: 2,
           passedCount: 2,
           ranCount: 4,
+          score: 50,
           firstFailedName: 'URL Shortener Check',
           activeProbing: true,
           onSeeDetails: () => tapped = true,
@@ -70,5 +71,49 @@ void main() {
 
     await tester.tap(find.text('See details'));
     expect(tapped, isTrue);
+  });
+
+  testWidgets('A safe score with a minor note stays green', (tester) async {
+    await tester.pumpWidget(
+      wrap(
+        const UrlVerdictCard(
+          isLoading: false,
+          failedCount: 1,
+          passedCount: 3,
+          ranCount: 4,
+          score: 90,
+          activeProbing: false,
+        ),
+      ),
+    );
+
+    expect(find.text('No serious issues (1 note)'), findsOneWidget);
+    expect(find.text('🛡️ 90% Safe'), findsOneWidget);
+    final icon = tester.widget<Icon>(find.byIcon(Icons.verified_user));
+    expect(icon.color, Colors.green[800]);
+  });
+
+  testWidgets('Colour follows the score band', (tester) async {
+    Future<Color?> iconColorFor(int score, IconData icon) async {
+      await tester.pumpWidget(
+        wrap(
+          UrlVerdictCard(
+            isLoading: false,
+            failedCount: 1,
+            passedCount: 3,
+            ranCount: 4,
+            score: score,
+            activeProbing: false,
+          ),
+        ),
+      );
+      return tester.widget<Icon>(find.byIcon(icon)).color;
+    }
+
+    expect(
+      await iconColorFor(75, Icons.warning_amber_rounded),
+      Colors.amber[800],
+    );
+    expect(await iconColorFor(40, Icons.gpp_bad_outlined), Colors.red[800]);
   });
 }

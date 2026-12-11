@@ -115,6 +115,7 @@ class StegoQrService {
       // v1 is the only StegoQR version and it is weak, so flag it.
       return data.copyWith(
         isUnlocked: true,
+        clearError: true,
         decryptedPayload: decryptedText,
         isLegacyFormat: true,
       );

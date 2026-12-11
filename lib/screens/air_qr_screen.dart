@@ -13,6 +13,7 @@ import 'package:sreerajp_qr_studio/providers/history_provider.dart';
 import 'package:sreerajp_qr_studio/providers/locale_provider.dart';
 import 'package:sreerajp_qr_studio/providers/scan_provider.dart';
 import 'package:sreerajp_qr_studio/providers/theme_provider.dart';
+import 'package:sreerajp_qr_studio/services/keep_screen_on_service.dart';
 import 'package:sreerajp_qr_studio/services/device_sync_service.dart';
 import 'package:sreerajp_qr_studio/models/code_format.dart';
 import 'package:sreerajp_qr_studio/models/decode_profile.dart';
@@ -46,6 +47,9 @@ class _AirQrScreenState extends State<AirQrScreen> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    // Reading a stream takes a while with the phone held still; do not let
+    // the screen sleep half way.
+    KeepScreenOnService.instance.acquire();
     _requestCameraAndStart();
 
     // Reset stream state on enter
@@ -115,6 +119,7 @@ class _AirQrScreenState extends State<AirQrScreen> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    KeepScreenOnService.instance.release();
     controller?.dispose();
     _syncPassphraseController.dispose();
     super.dispose();
@@ -564,6 +569,9 @@ class _AirQrScreenState extends State<AirQrScreen> with WidgetsBindingObserver {
                 TextField(
                   controller: _syncPassphraseController,
                   obscureText: true,
+                  // Secret: the keyboard must not learn it, even when shown.
+                  enableSuggestions: false,
+                  autocorrect: false,
                   decoration: InputDecoration(
                     labelText: l10n.labelAirQrSyncEnterPassphrase,
                     hintText: l10n.helpAirQrSyncPassphrase,

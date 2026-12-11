@@ -28,6 +28,19 @@ class _ExportImportDialogState extends State<ExportImportDialog> {
   final _backupPayloadController = TextEditingController();
   bool _isRestoreMode = false;
 
+  // Errors are shown under their field: a SnackBar would appear behind this
+  // dialog where nobody can read it.
+  String? _passphraseError;
+  String? _payloadError;
+
+  void _clearErrors() {
+    if (_passphraseError == null && _payloadError == null) return;
+    setState(() {
+      _passphraseError = null;
+      _payloadError = null;
+    });
+  }
+
   @override
   void dispose() {
     _passphraseController.dispose();
@@ -115,19 +128,13 @@ class _ExportImportDialogState extends State<ExportImportDialog> {
     final l10n = AppLocalizations.of(context);
     final passphrase = _passphraseController.text.trim();
     if (passphrase.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(l10n.errorExportPassphraseRequired)),
-      );
+      setState(() => _passphraseError = l10n.errorExportPassphraseRequired);
       return;
     }
     if (passphrase.length < AppConstants.minBackupPassphraseLength) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-            l10n.errorPassphraseTooShort(
-              AppConstants.minBackupPassphraseLength,
-            ),
-          ),
+      setState(
+        () => _passphraseError = l10n.errorPassphraseTooShort(
+          AppConstants.minBackupPassphraseLength,
         ),
       );
       return;
@@ -161,9 +168,14 @@ class _ExportImportDialogState extends State<ExportImportDialog> {
     final navigator = Navigator.of(context);
 
     if (passphrase.isEmpty || backupData.isEmpty) {
-      messenger.showSnackBar(
-        SnackBar(content: Text(l10n.errorRestoreFieldsRequired)),
-      );
+      setState(() {
+        _passphraseError = passphrase.isEmpty
+            ? l10n.errorRestoreFieldsRequired
+            : null;
+        _payloadError = backupData.isEmpty
+            ? l10n.errorRestoreFieldsRequired
+            : null;
+      });
       return;
     }
 
@@ -181,26 +193,22 @@ class _ExportImportDialogState extends State<ExportImportDialog> {
         navigator.pop();
       }
     } on BackupException catch (e) {
+      // Wrong passphrase or damaged backup: say it under the passphrase.
       if (mounted) {
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(
-              l10n.errorRestoreFailed(appMessageText(l10n, e.message)),
-            ),
+        setState(
+          () => _passphraseError = l10n.errorRestoreFailed(
+            appMessageText(l10n, e.message),
           ),
         );
       }
     } catch (e) {
+      // Not a backup at all: say it under the pasted text.
       if (mounted) {
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(
-              l10n.errorRestoreFailed(
-                appMessageText(
-                  l10n,
-                  const AppMessage(AppMessageKey.backupInvalidFormat),
-                ),
-              ),
+        setState(
+          () => _payloadError = l10n.errorRestoreFailed(
+            appMessageText(
+              l10n,
+              const AppMessage(AppMessageKey.backupInvalidFormat),
             ),
           ),
         );
@@ -250,8 +258,12 @@ class _ExportImportDialogState extends State<ExportImportDialog> {
               color: theme.colorScheme.primary,
             ),
             const SizedBox(width: 8),
-            Text(
-              _isRestoreMode ? l10n.titleRestoreDialog : l10n.titleExportDialog,
+            Flexible(
+              child: Text(
+                _isRestoreMode
+                    ? l10n.titleRestoreDialog
+                    : l10n.titleExportDialog,
+              ),
             ),
           ],
         ),
@@ -260,24 +272,28 @@ class _ExportImportDialogState extends State<ExportImportDialog> {
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Row(
+              // Natural width, wrapping if needed, so no label is cut.
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
                 children: [
-                  Expanded(
-                    child: FilterChip(
-                      label: Text(l10n.tabExportRecords),
-                      selected: !_isRestoreMode,
-                      onSelected: (val) =>
-                          setState(() => _isRestoreMode = false),
-                    ),
+                  ChoiceChip(
+                    label: Text(l10n.tabExportRecords),
+                    selected: !_isRestoreMode,
+                    onSelected: (val) => setState(() {
+                      _isRestoreMode = false;
+                      _passphraseError = null;
+                      _payloadError = null;
+                    }),
                   ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: FilterChip(
-                      label: Text(l10n.tabRestoreBackup),
-                      selected: _isRestoreMode,
-                      onSelected: (val) =>
-                          setState(() => _isRestoreMode = true),
-                    ),
+                  ChoiceChip(
+                    label: Text(l10n.tabRestoreBackup),
+                    selected: _isRestoreMode,
+                    onSelected: (val) => setState(() {
+                      _isRestoreMode = true;
+                      _passphraseError = null;
+                      _payloadError = null;
+                    }),
                   ),
                 ],
               ),
@@ -325,9 +341,14 @@ class _ExportImportDialogState extends State<ExportImportDialog> {
                 TextField(
                   controller: _passphraseController,
                   obscureText: true,
+                  enableSuggestions: false,
+                  autocorrect: false,
+                  onChanged: (_) => _clearErrors(),
                   decoration: InputDecoration(
                     labelText: l10n.labelExportPassphrase,
                     hintText: l10n.helpExportPassphrase,
+                    errorText: _passphraseError,
+                    errorMaxLines: 3,
                     prefixIcon: const Icon(Icons.lock_outline),
                     border: const OutlineInputBorder(),
                   ),
@@ -372,8 +393,13 @@ class _ExportImportDialogState extends State<ExportImportDialog> {
                 TextField(
                   controller: _passphraseController,
                   obscureText: true,
+                  enableSuggestions: false,
+                  autocorrect: false,
+                  onChanged: (_) => _clearErrors(),
                   decoration: InputDecoration(
                     labelText: l10n.labelRestorePassphrase,
+                    errorText: _passphraseError,
+                    errorMaxLines: 3,
                     prefixIcon: const Icon(Icons.lock_outline),
                     border: const OutlineInputBorder(),
                   ),
@@ -382,8 +408,11 @@ class _ExportImportDialogState extends State<ExportImportDialog> {
                 TextField(
                   controller: _backupPayloadController,
                   maxLines: 4,
+                  onChanged: (_) => _clearErrors(),
                   decoration: InputDecoration(
                     labelText: l10n.labelRestorePayload,
+                    errorText: _payloadError,
+                    errorMaxLines: 3,
                     hintText: l10n.helpRestorePayload,
                     prefixIcon: const Icon(Icons.paste),
                     border: const OutlineInputBorder(),

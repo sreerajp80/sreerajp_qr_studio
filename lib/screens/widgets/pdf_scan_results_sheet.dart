@@ -1,12 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
+import 'package:sreerajp_qr_studio/l10n/content_type_labels.dart';
 import 'package:sreerajp_qr_studio/l10n/gen/app_localizations.dart';
-import 'package:sreerajp_qr_studio/models/scan_record.dart';
 import 'package:sreerajp_qr_studio/providers/history_provider.dart';
 import 'package:sreerajp_qr_studio/services/media_scan_service.dart';
 
-class PdfScanResultsSheet extends StatelessWidget {
+class PdfScanResultsSheet extends StatefulWidget {
   final List<PdfPageBarcode> pdfBarcodes;
   final ValueChanged<PdfPageBarcode> onSelect;
 
@@ -17,8 +17,43 @@ class PdfScanResultsSheet extends StatelessWidget {
   });
 
   @override
+  State<PdfScanResultsSheet> createState() => _PdfScanResultsSheetState();
+}
+
+class _PdfScanResultsSheetState extends State<PdfScanResultsSheet> {
+  /// Positions of items already in history: opening an item saves it, so
+  /// Save all skips those instead of saving them a second time.
+  final Set<int> _saved = {};
+
+  List<PdfPageBarcode> get pdfBarcodes => widget.pdfBarcodes;
+
+  Future<void> _saveRemaining(BuildContext context) async {
+    final l10n = AppLocalizations.of(context);
+    final historyProvider = Provider.of<HistoryProvider>(
+      context,
+      listen: false,
+    );
+    final messenger = ScaffoldMessenger.of(context);
+    final navigator = Navigator.of(context);
+    final remaining = [
+      for (var i = 0; i < pdfBarcodes.length; i++)
+        if (!_saved.contains(i)) i,
+    ];
+    setState(() => _saved.addAll(remaining));
+    final count = await historyProvider.savePdfBarcodes([
+      for (final i in remaining) pdfBarcodes[i],
+    ], noteFor: l10n.bodyPdfScanNote);
+    HapticFeedback.mediumImpact();
+    messenger.showSnackBar(
+      SnackBar(content: Text(l10n.bodyPdfSavedToHistory(count))),
+    );
+    if (mounted) navigator.pop();
+  }
+
+  @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final remainingCount = pdfBarcodes.length - _saved.length;
     final theme = Theme.of(context);
 
     return Container(
@@ -101,7 +136,7 @@ class PdfScanResultsSheet extends StatelessWidget {
                               borderRadius: BorderRadius.circular(4),
                             ),
                             child: Text(
-                              item.format.name,
+                              contentTypeLabel(l10n, item.format),
                               style: theme.textTheme.labelSmall,
                             ),
                           ),
@@ -116,9 +151,11 @@ class PdfScanResultsSheet extends StatelessWidget {
                       ),
                     ),
                     trailing: const Icon(Icons.arrow_forward_ios, size: 16),
+                    // The list stays open under the result screen, so Back
+                    // returns here and Save all is still there.
                     onTap: () {
-                      Navigator.pop(context);
-                      onSelect(item);
+                      setState(() => _saved.add(index));
+                      widget.onSelect(item);
                     },
                   ),
                 );
@@ -127,34 +164,15 @@ class PdfScanResultsSheet extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           ElevatedButton.icon(
-            icon: const Icon(Icons.save_alt),
-            label: Text(l10n.actionPdfSaveAll(pdfBarcodes.length)),
-            onPressed: () {
-              final historyProvider = Provider.of<HistoryProvider>(
-                context,
-                listen: false,
-              );
-              final now = DateTime.now();
-              for (int i = 0; i < pdfBarcodes.length; i++) {
-                final b = pdfBarcodes[i];
-                final record = ScanRecord(
-                  id: '${now.millisecondsSinceEpoch}_$i',
-                  timestamp: now,
-                  rawContent: b.rawValue,
-                  barcodeFormat: b.format.name,
-                  category: 'pdf_scan',
-                  notes: l10n.bodyPdfScanNote(b.pageNumber),
-                );
-                historyProvider.addScanRecord(record);
-              }
-              HapticFeedback.mediumImpact();
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(l10n.bodyPdfSavedToHistory(pdfBarcodes.length)),
-                ),
-              );
-              Navigator.pop(context);
-            },
+            icon: Icon(remainingCount > 0 ? Icons.save_alt : Icons.check),
+            label: Text(
+              remainingCount > 0
+                  ? l10n.actionPdfSaveAll(remainingCount)
+                  : l10n.labelPdfAllSaved,
+            ),
+            onPressed: remainingCount > 0
+                ? () => _saveRemaining(context)
+                : null,
           ),
         ],
       ),

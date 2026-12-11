@@ -47,10 +47,10 @@ class AirQrProvider extends ChangeNotifier {
       id: '${DateTime.now().millisecondsSinceEpoch}',
       timestamp: DateTime.now(),
       rawContent: _progress.reassembledContent!,
-      barcodeFormat: 'airQrStream',
+      barcodeFormat: ScanRecord.airQrStreamFormat,
       category: 'air_qr',
-      notes: 'Received via AirQR Optical Air-Gap Stream Reader',
-      locationTag: 'Air-Gap Transfer',
+      // No note or location: the type chip already says it came by AirQR,
+      // and fixed text here would show in English in every language.
       metadata: {
         'isAirQr': true,
         'streamId': _progress.streamId,

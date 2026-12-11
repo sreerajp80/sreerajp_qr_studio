@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:sreerajp_qr_studio/models/parsed_payload.dart';
+import 'package:sreerajp_qr_studio/models/wifi_connect_result.dart';
 
 /// Helper service for performing native 1-tap actions on parsed QR payloads.
 class PayloadActionService {
@@ -284,25 +285,32 @@ class PayloadActionService {
     'in.sreerajp.qr_studio/wifi',
   );
 
-  /// Connects to a Wi-Fi network using Android's native Wi-Fi suggestion or configuration API.
-  /// Falls back to openWifiSettings() only if native connection fails or is unavailable.
-  static Future<bool> connectToWifi(WifiPayload wifi) async {
+  /// Adds a Wi-Fi network through Android's own "Add networks" screen (or the
+  /// older suggestion / configuration APIs) and reports what really happened.
+  ///
+  /// If Android cannot add the network, Wi-Fi Settings is opened instead.
+  static Future<WifiConnectResult> connectToWifi(WifiPayload wifi) async {
     try {
-      final bool? success = await _wifiChannel.invokeMethod<bool>(
-        'connectWifi',
-        {
-          'ssid': wifi.ssid,
-          'password': wifi.password,
-          'securityType': wifi.securityType,
-          'isHidden': wifi.isHidden,
-        },
-      );
-      if (success == true) {
-        return true;
+      final status = await _wifiChannel.invokeMethod<String>('connectWifi', {
+        'ssid': wifi.ssid,
+        'password': wifi.password,
+        'securityType': wifi.securityType,
+        'isHidden': wifi.isHidden,
+      });
+      switch (status) {
+        case 'saved':
+          return WifiConnectResult.saved;
+        case 'suggested':
+          return WifiConnectResult.suggested;
+        case 'cancelled':
+          return WifiConnectResult.cancelled;
       }
+      // 'failed', 'unsupported' or an unknown value: fall through.
     } catch (_) {
-      // MethodChannel not available or failed on platform
+      // Channel not available or failed on the platform: fall through.
     }
-    return openWifiSettings();
+    return await openWifiSettings()
+        ? WifiConnectResult.openedSettings
+        : WifiConnectResult.failed;
   }
 }

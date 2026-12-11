@@ -26,6 +26,35 @@ class EncryptedPayloadService {
   static const String airQrHostFrame = 'f';
   static const int airQrPbkdf2Iterations = 200000;
 
+  /// Shortest text that is treated as possible ciphertext.
+  static const int minCiphertextLength = 24;
+
+  /// True when [text] could be encrypted data: one block of at least
+  /// [minCiphertextLength] characters with no spaces, written only in Base64
+  /// (`A-Z a-z 0-9 + / = - _`, may include `:` or `.` separators between
+  /// parts) or hex. Used to decide whether "Decrypt" is worth offering for
+  /// a code that is not a known encrypted container. Plain words, links and
+  /// Wi-Fi codes are never ciphertext.
+  static bool looksLikeCiphertext(String text) {
+    final t = text.trim();
+    if (t.length < minCiphertextLength) return false;
+    if (t.contains(RegExp(r'\s'))) return false;
+    if (t.contains('://')) return false;
+    // Hex: only hex digits, with at least one letter (a long number is a
+    // barcode value, not ciphertext).
+    final isHex =
+        RegExp(r'^[0-9a-fA-F]+$').hasMatch(t) &&
+        RegExp(r'[a-fA-F]').hasMatch(t) &&
+        RegExp(r'[0-9]').hasMatch(t);
+    if (isHex) return true;
+    if (!RegExp(r'^[A-Za-z0-9+/=_\-:.]+$').hasMatch(t)) return false;
+    // Real Base64 mixes letter cases and digits; a long plain word does not.
+    final hasUpper = RegExp(r'[A-Z]').hasMatch(t);
+    final hasLower = RegExp(r'[a-z]').hasMatch(t);
+    final hasDigit = RegExp(r'[0-9]').hasMatch(t);
+    return hasUpper && hasLower && hasDigit;
+  }
+
   /// Inspects [rawPayload] to determine if it carries an encrypted container.
   /// Returns parsed [EncryptedPayloadData] or null if not recognized as an encrypted container.
   EncryptedPayloadData? detectEncryptedPayload(String rawPayload) {
@@ -297,6 +326,7 @@ class EncryptedPayloadService {
 
       return data.copyWith(
         isUnlocked: true,
+        clearError: true,
         decryptedPayload: displayText,
         fileName: fileName,
         mimeType: mimeType,
@@ -335,6 +365,7 @@ class EncryptedPayloadService {
       // StegoQR v1 is a weak legacy format (CBC, no tamper check).
       return data.copyWith(
         isUnlocked: true,
+        clearError: true,
         decryptedPayload: decryptedText,
         isLegacyFormat: true,
       );
@@ -384,6 +415,7 @@ class EncryptedPayloadService {
       // Weak when the key is unsalted SHA-256 or the mode has no tamper check.
       return data.copyWith(
         isUnlocked: true,
+        clearError: true,
         decryptedPayload: decrypted,
         isLegacyFormat: !hasSalt || mode == enc.AESMode.cbc,
       );
@@ -407,6 +439,7 @@ class EncryptedPayloadService {
       // decryptRaw always uses an unsalted SHA-256 key: a weak legacy scheme.
       return data.copyWith(
         isUnlocked: true,
+        clearError: true,
         decryptedPayload: result,
         isLegacyFormat: true,
       );

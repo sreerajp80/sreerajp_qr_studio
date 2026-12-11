@@ -142,11 +142,29 @@ abstract class AppLocalizations {
   /// **'Password copied. Open Wi-Fi Settings on your device to connect.'**
   String get bodyWifiOpenSettings;
 
-  /// Message shown when a Wi-Fi direct connection prompt or request is initiated
+  /// Message shown after the user taps Save in Android's 'Add networks' screen for a scanned Wi-Fi network
   ///
   /// In en, this message translates to:
-  /// **'Connection requested for {ssid}'**
-  String bodyWifiConnectSuccess(String ssid);
+  /// **'{ssid} saved. Your phone will connect when the network is in range.'**
+  String bodyWifiSaved(String ssid);
+
+  /// Android 10 only: the Wi-Fi network was suggested; the user must allow it from a system notification
+  ///
+  /// In en, this message translates to:
+  /// **'{ssid} was suggested to Android. Allow it from the notification to connect.'**
+  String bodyWifiSuggested(String ssid);
+
+  /// Message shown when the user closes Android's 'Add networks' screen without saving
+  ///
+  /// In en, this message translates to:
+  /// **'Network was not saved.'**
+  String get bodyWifiCancelled;
+
+  /// Message shown when a Wi-Fi network without a password could not be added automatically
+  ///
+  /// In en, this message translates to:
+  /// **'Could not add this network. Connect from Wi-Fi Settings.'**
+  String get errorWifiConnectFailed;
 
   /// Coordinates line on the location action card
   ///
@@ -267,6 +285,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Save all ({count})'**
   String actionPdfSaveAll(int count);
+
+  /// PDF results sheet: label of the greyed-out Save all button when every code is already in history
+  ///
+  /// In en, this message translates to:
+  /// **'All saved'**
+  String get labelPdfAllSaved;
 
   /// Note stored with a history record for a code found in a PDF
   ///
@@ -1558,6 +1582,18 @@ abstract class AppLocalizations {
   /// **'Share Text'**
   String get actionResultShareText;
 
+  /// Short label of the result screen bottom button that copies the scanned text (TalkBack reads the longer actionResultCopyText)
+  ///
+  /// In en, this message translates to:
+  /// **'Copy'**
+  String get actionResultCopy;
+
+  /// Short label of the result screen bottom button that shares the scanned text (TalkBack reads the longer actionResultShareText)
+  ///
+  /// In en, this message translates to:
+  /// **'Share'**
+  String get actionResultShare;
+
   /// Button that shares the visible content of a code hiding a secret
   ///
   /// In en, this message translates to:
@@ -1687,7 +1723,7 @@ abstract class AppLocalizations {
   /// Advice shown when the link passed the checks but still needs care
   ///
   /// In en, this message translates to:
-  /// **'Only open this URL if you trust the source'**
+  /// **'Only open this URL if you trust the source.'**
   String get helpSafetyTrustSource;
 
   /// Heading above the list of individual safety checks
@@ -2728,11 +2764,11 @@ abstract class AppLocalizations {
   /// **'URL Safety Providers'**
   String get labelSettingsUrlSafetyProviders;
 
-  /// Summary under the URL safety providers card
+  /// Summary under the URL safety providers card: how many providers are turned on
   ///
   /// In en, this message translates to:
-  /// **'{count} provider(s) active'**
-  String descSettingsUrlSafetyProviders(String count);
+  /// **'{count, plural, =0{No providers active} =1{1 provider active} other{{count} providers active}}'**
+  String descSettingsUrlSafetyProviders(int count);
 
   /// Help text at the top of the URL safety providers settings screen
   ///
@@ -2878,6 +2914,12 @@ abstract class AppLocalizations {
   /// **'Passphrase cannot be empty'**
   String get errorStegoPassphraseEmpty;
 
+  /// Shown under the AirQR session code box when it was left blank
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the session code'**
+  String get errorAirQrCodeEmpty;
+
   /// Text shown in the system fingerprint or face unlock dialog
   ///
   /// In en, this message translates to:
@@ -2896,23 +2938,23 @@ abstract class AppLocalizations {
   /// **'No barcodes or QR codes found in PDF document.'**
   String get errorMediaNoCodeInPdf;
 
-  /// Shown when a picture could not be opened or read
+  /// Shown when a picture could not be opened or read. The technical error is only logged, never shown.
   ///
   /// In en, this message translates to:
-  /// **'Failed to pick or scan image: {error}'**
-  String errorMediaImagePickFailed(String error);
+  /// **'Could not open this image. Please choose another one.'**
+  String get errorMediaImagePickFailed;
 
-  /// Shown when a picture could not be analysed
+  /// Shown when a picture could not be analysed. The technical error is only logged, never shown.
   ///
   /// In en, this message translates to:
-  /// **'Error analyzing image: {error}'**
-  String errorMediaImageAnalyzeFailed(String error);
+  /// **'Could not read this image. It may be damaged.'**
+  String get errorMediaImageAnalyzeFailed;
 
-  /// Shown when a PDF could not be opened or read
+  /// Shown when a PDF could not be picked or opened. The technical error is only logged, never shown.
   ///
   /// In en, this message translates to:
-  /// **'Failed to pick or parse PDF: {error}'**
-  String errorMediaPdfPickFailed(String error);
+  /// **'Could not open this PDF. Please choose another file.'**
+  String get errorMediaPdfPickFailed;
 
   /// Shown when a picked, shared or pasted image file is over the size limit; maxMb is the limit in megabytes
   ///
@@ -2932,11 +2974,17 @@ abstract class AppLocalizations {
   /// **'Only the first {count} pages were checked.'**
   String bodyPdfPagesSkipped(int count);
 
-  /// Shown when a PDF could not be scanned
+  /// Note shown when several images or PDFs are shared to the app at once; only the first one is scanned. count is the total number shared (2 or more)
   ///
   /// In en, this message translates to:
-  /// **'Failed to scan PDF document: {error}'**
-  String errorMediaPdfScanFailed(String error);
+  /// **'Only the first of {count} shared files was scanned.'**
+  String bodySharedOnlyFirstScanned(int count);
+
+  /// Shown when a PDF could not be opened or scanned (damaged or password-protected file). The technical error is only logged, never shown.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not open this PDF. It may be damaged or password-protected.'**
+  String get errorMediaPdfScanFailed;
 
   /// Shown when fingerprint or face unlock was cancelled or did not work
   ///
@@ -3219,6 +3267,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'@ hides real site'**
   String get labelPatternUserInfo;
+
+  /// Link-check pattern: the site name copies a well-known brand with swapped letters, such as paypa1 for paypal
+  ///
+  /// In en, this message translates to:
+  /// **'Fake brand name'**
+  String get labelPatternBrandLookalike;
 
   /// Suspicious pattern: the link names a network port other than the normal web ports
   ///
@@ -4159,13 +4213,13 @@ abstract class AppLocalizations {
   /// Features screen: title of the offline privacy feature
   ///
   /// In en, this message translates to:
-  /// **'100% offline privacy'**
+  /// **'Private by default'**
   String get titleFeatureOfflinePrivacy;
 
   /// Features screen: description of the offline privacy feature
   ///
   /// In en, this message translates to:
-  /// **'Scans, decodes, and analyzes barcodes completely on your phone without sending any data to external servers by default.'**
+  /// **'Scans, decodes and analyzes codes on your phone. Nothing is sent anywhere unless you turn on online link checks, which send only the link to the services you chose.'**
   String get descFeatureOfflinePrivacy;
 
   /// Features screen: highlight chip 1 of the offline privacy feature (max 22 characters)
@@ -4213,7 +4267,7 @@ abstract class AppLocalizations {
   /// Description in the manual decryption dialog
   ///
   /// In en, this message translates to:
-  /// **'Enter the passphrase or session code to decrypt this ciphertext payload.'**
+  /// **'Enter the passphrase or session code to unlock this encrypted text.'**
   String get descDecryptPayload;
 
   /// Label for cipher mode selector
@@ -5299,13 +5353,13 @@ abstract class AppLocalizations {
   /// Title for third onboarding slide explaining privacy
   ///
   /// In en, this message translates to:
-  /// **'100% offline privacy'**
+  /// **'Private by default'**
   String get titleOnboardingSlide3;
 
   /// Description for third onboarding slide explaining offline architecture
   ///
   /// In en, this message translates to:
-  /// **'Your scans and personal data never leave your phone. There are no analytics SDKs, no trackers, and no remote servers watching your habits.'**
+  /// **'Scans, history and keys stay on your phone. No analytics, no ads, no trackers. Online link checks are off until you turn them on; then only the link is sent to the services you chose.'**
   String get bodyOnboardingSlide3;
 
   /// First highlight bullet for offline privacy slide
@@ -8257,6 +8311,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{type} · {time}'**
   String bodyHistoryRowMeta(String type, String time);
+
+  /// Safety summary headline when the link scored safe but some checks left minor notes (for example a possible short link)
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =1{No serious issues (1 note)} other{No serious issues ({count} notes)}}'**
+  String bodyVerdictMinorNotes(int count);
+
+  /// History details chip: the code arrived as an AirQR stream of many moving QR codes
+  ///
+  /// In en, this message translates to:
+  /// **'AirQR stream'**
+  String get labelFormatAirQrStream;
+
+  /// CodeForge warning: the code colour and the background colour are too similar to scan
+  ///
+  /// In en, this message translates to:
+  /// **'Colors are too close. Scanners may not read this code.'**
+  String get errorCodeForgeLowContrast;
+
+  /// CodeForge warning: the code is lighter than its background, which many scanners cannot read
+  ///
+  /// In en, this message translates to:
+  /// **'Light code on a dark background. Many scanners cannot read this.'**
+  String get errorCodeForgeInvertedColors;
+
+  /// CodeForge: title of the sheet that lists the problems found in the link (max 20 characters)
+  ///
+  /// In en, this message translates to:
+  /// **'Link problems'**
+  String get titleCodeForgeSafetyIssues;
 }
 
 class _AppLocalizationsDelegate

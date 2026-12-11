@@ -112,21 +112,23 @@ class _DomSandboxPreviewCardState extends State<DomSandboxPreviewCard> {
                       ),
                       const SizedBox(width: 8),
                       // Narrow phones: the word would be cut ("SANDBO…"), so show
-                      // only the shield, with the word as a tooltip.
+                      // only the icon, with the word as a tooltip. The badge is
+                      // neutral grey: it says where the preview runs, not that
+                      // the link is safe (that is the verdict card's job).
                       if (compactBadge)
                         Tooltip(
                           message: l10n.labelDomSandboxedBadge,
                           child: Container(
                             padding: const EdgeInsets.all(4),
                             decoration: BoxDecoration(
-                              color: Colors.teal.shade900,
+                              color: Colors.grey.shade800,
                               shape: BoxShape.circle,
-                              border: Border.all(color: Colors.teal.shade400),
+                              border: Border.all(color: Colors.grey.shade600),
                             ),
                             child: const Icon(
-                              Icons.verified_user,
+                              Icons.layers_outlined,
                               size: 14,
-                              color: Colors.tealAccent,
+                              color: Colors.white70,
                             ),
                           ),
                         )
@@ -139,17 +141,17 @@ class _DomSandboxPreviewCardState extends State<DomSandboxPreviewCard> {
                               vertical: 3,
                             ),
                             decoration: BoxDecoration(
-                              color: Colors.teal.shade900,
+                              color: Colors.grey.shade800,
                               borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: Colors.teal.shade400),
+                              border: Border.all(color: Colors.grey.shade600),
                             ),
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 const Icon(
-                                  Icons.verified_user,
+                                  Icons.layers_outlined,
                                   size: 12,
-                                  color: Colors.tealAccent,
+                                  color: Colors.white70,
                                 ),
                                 const SizedBox(width: 4),
                                 Flexible(
@@ -160,7 +162,7 @@ class _DomSandboxPreviewCardState extends State<DomSandboxPreviewCard> {
                                     style: const TextStyle(
                                       fontSize: 10,
                                       fontWeight: FontWeight.bold,
-                                      color: Colors.tealAccent,
+                                      color: Colors.white70,
                                     ),
                                   ),
                                 ),

@@ -20,10 +20,6 @@ const Map<AppMessageKey, Map<String, String>> _sampleArgs = {
   AppMessageKey.maliciousApiError: {'status': '503'},
   AppMessageKey.domStatusOpenRedirect: {'target': 'https://elsewhere.example'},
   AppMessageKey.domStatusNewDomain: {'days': '9'},
-  AppMessageKey.mediaImagePickFailed: {'error': 'boom'},
-  AppMessageKey.mediaImageAnalyzeFailed: {'error': 'boom'},
-  AppMessageKey.mediaPdfPickFailed: {'error': 'boom'},
-  AppMessageKey.mediaPdfScanFailed: {'error': 'boom'},
 };
 
 void main() {
@@ -88,6 +84,23 @@ void main() {
       expect(text, contains('IP Address'));
       expect(text, contains('Data URI'));
       expect(text, isNot(contains('labelPatternIpAddress')));
+    });
+
+    test('media failure messages never show raw error text', () {
+      // Even if an error string were passed, the user must not see it.
+      for (final key in const [
+        AppMessageKey.mediaImagePickFailed,
+        AppMessageKey.mediaImageAnalyzeFailed,
+        AppMessageKey.mediaPdfPickFailed,
+        AppMessageKey.mediaPdfScanFailed,
+      ]) {
+        final text = appMessageText(
+          l10n,
+          AppMessage(key, args: const {'error': 'PdfRendererException'}),
+        );
+        expect(text, isNotEmpty);
+        expect(text, isNot(contains('PdfRendererException')));
+      }
     });
 
     test('a missing argument does not throw', () {

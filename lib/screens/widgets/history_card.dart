@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:sreerajp_qr_studio/l10n/formatting_locale.dart';
 import 'package:sreerajp_qr_studio/l10n/gen/app_localizations.dart';
+import 'package:sreerajp_qr_studio/models/safety_level.dart';
 import 'package:sreerajp_qr_studio/models/scan_record.dart';
 import 'package:sreerajp_qr_studio/services/history_display_service.dart';
 import 'package:sreerajp_qr_studio/services/secret_masker.dart';
@@ -161,8 +162,10 @@ class HistoryCard extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final score = record.safetyScore;
-    final isRisky = score < 100;
-    final isDangerous = score < 50;
+    final level = SafetyLevel.fromScore(score);
+    // Same bands as the result screen: only caution and danger get a badge.
+    final isRisky = level != SafetyLevel.safe;
+    final isDangerous = level == SafetyLevel.danger;
     final riskColor = isDangerous ? Colors.red.shade700 : Colors.amber.shade800;
     final leadColor = isRisky
         ? riskColor

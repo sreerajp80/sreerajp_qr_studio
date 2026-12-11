@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:sreerajp_qr_studio/l10n/gen/app_localizations.dart';
 import 'package:sreerajp_qr_studio/models/parsed_payload.dart';
+import 'package:sreerajp_qr_studio/models/wifi_connect_result.dart';
 import 'package:sreerajp_qr_studio/services/payload_action_service.dart';
 
 class WifiActionCard extends StatefulWidget {
@@ -88,7 +89,10 @@ class _WifiActionCardState extends State<WifiActionCard> {
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Text(
-                    wifi.securityType.toUpperCase(),
+                    // WPA / WEP are protocol names; "nopass" is not a word.
+                    wifi.securityType.toLowerCase() == 'nopass'
+                        ? l10n.labelCodeForgeWifiSecurityNone
+                        : wifi.securityType.toUpperCase(),
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.bold,
@@ -174,7 +178,7 @@ class _WifiActionCardState extends State<WifiActionCard> {
             SizedBox(
               width: double.infinity,
               child: ElevatedButton.icon(
-                icon: const Icon(Icons.wifi_find),
+                icon: const Icon(Icons.wifi),
                 label: Text(l10n.actionWifiConnect),
                 style: ElevatedButton.styleFrom(
                   backgroundColor: Colors.blue[700],
@@ -184,37 +188,49 @@ class _WifiActionCardState extends State<WifiActionCard> {
                     borderRadius: BorderRadius.circular(8),
                   ),
                 ),
-                onPressed: () async {
-                  final launched = await PayloadActionService.connectToWifi(
-                    wifi,
-                  );
-                  if (!context.mounted) return;
-                  if (launched) {
-                    final networkName = wifi.ssid.isEmpty
-                        ? l10n.labelWifiHiddenNetwork
-                        : wifi.ssid;
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(
-                        content: Text(l10n.bodyWifiConnectSuccess(networkName)),
-                      ),
-                    );
-                  } else {
-                    if (wifi.password.isNotEmpty && !_isCopied) {
-                      await _copyPassword(wifi.password);
-                    }
-                    if (context.mounted) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(content: Text(l10n.bodyWifiOpenSettings)),
-                      );
-                    }
-                  }
-                },
+                onPressed: () => _connect(wifi),
               ),
             ),
           ],
         ),
       ),
     );
+  }
+
+  /// Asks Android to add the network, then shows a message that matches what
+  /// really happened. The password is copied only when the user has to connect
+  /// by hand.
+  Future<void> _connect(WifiPayload wifi) async {
+    final result = await PayloadActionService.connectToWifi(wifi);
+    if (!mounted) return;
+
+    final l10n = AppLocalizations.of(context);
+    final networkName = wifi.ssid.isEmpty
+        ? l10n.labelWifiHiddenNetwork
+        : wifi.ssid;
+    final String message;
+    switch (result) {
+      case WifiConnectResult.saved:
+        message = l10n.bodyWifiSaved(networkName);
+      case WifiConnectResult.suggested:
+        message = l10n.bodyWifiSuggested(networkName);
+      case WifiConnectResult.cancelled:
+        message = l10n.bodyWifiCancelled;
+      case WifiConnectResult.openedSettings:
+      case WifiConnectResult.failed:
+        // The user has to connect by hand: copy the password for them. The
+        // message below already says so, so copy without a second message.
+        if (wifi.password.isNotEmpty) {
+          await Clipboard.setData(ClipboardData(text: wifi.password));
+          if (!mounted) return;
+          message = l10n.bodyWifiOpenSettings;
+        } else {
+          message = l10n.errorWifiConnectFailed;
+        }
+    }
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(SnackBar(content: Text(message)));
   }
 
   Future<void> _copyPassword(String password) async {

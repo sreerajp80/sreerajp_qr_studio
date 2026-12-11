@@ -79,10 +79,14 @@
         android:allowBackup="false"
         android:usesCleartextTraffic="false"
         android:enableOnBackInvokedCallback="true">
+        <!-- singleTask: only one MainActivity (one Flutter engine) on the whole
+             device. A share from another app brings this task to the front and
+             goes to onNewIntent, instead of starting a second copy inside the
+             other app's task (two engines in one process ran out of memory). -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
-            android:launchMode="singleTop"
+            android:launchMode="singleTask"
             android:theme="@style/LaunchTheme"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
             android:hardwareAccelerated="true"

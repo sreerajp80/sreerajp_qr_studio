@@ -130,7 +130,7 @@ Transfer data and synchronize devices without Wi-Fi, Bluetooth, cellular data, o
 - **Continuous Batch Scan Mode**: Rapidly queues multiple scans without leaving the viewfinder, complete with duplicate prevention and multi-format export.
 
 ### 🚀 Interactive Onboarding & Feature Guides
-- **Welcome Tour**: 3-slide interactive onboarding carousel on first launch introducing the 6-Layer URL Safety Engine, the QuishingGuard™ fake sticker check, and 100% offline privacy architecture.
+- **Welcome Tour**: 3-slide interactive onboarding carousel on first launch introducing the 6-Layer URL Safety Engine, the QuishingGuard™ fake sticker check, and the private-by-default design (scanning works offline; online link checks are opt-in).
 - **Tour Replay**: Replay the onboarding tour at any time from the Settings screen or the Help Center.
 - **Feature Help Guides**: Dedicated in-app guide cards explaining AR CodeVision, AirQR, QuishingGuard™, URL threat checks, and permission requirements.
 

@@ -26,15 +26,42 @@ import android.content.ComponentName
 import android.graphics.drawable.Icon
 import android.content.pm.ShortcutInfo
 import android.content.pm.ShortcutManager
+import android.app.Activity
 import android.os.Bundle
-import android.os.Handler
-import android.os.Looper
+import androidx.activity.result.contract.ActivityResultContracts
 import android.view.WindowManager
+import java.lang.ref.WeakReference
 
 class MainActivity: FlutterFragmentActivity() {
     companion object {
         /** Sent only by GhostScanCaptureService; carries no data. */
         const val ACTION_GHOST_SCAN = "in.sreerajp.qr_studio.ACTION_GHOST_SCAN"
+
+        // Wi-Fi connect statuses sent back to Dart (PayloadActionService).
+        private const val WIFI_SAVED = "saved"
+        private const val WIFI_SUGGESTED = "suggested"
+        private const val WIFI_CANCELLED = "cancelled"
+        private const val WIFI_UNSUPPORTED = "unsupported"
+        private const val WIFI_FAILED = "failed"
+
+        // Shared files are copied into cacheDir/<this folder> (prepareSharedFiles).
+        private const val SHARED_COPIES_DIR = "shared_in"
+
+        // Same limits as AppConstants.maxImportPdfMb and maxImportImageMb in Dart.
+        private const val MAX_SHARED_PDF_BYTES = 100L * 1024 * 1024
+        private const val MAX_SHARED_IMAGE_BYTES = 50L * 1024 * 1024
+
+        /** The running activity, so GhostScanActivity can send the app to the back. */
+        private var current: WeakReference<MainActivity>? = null
+
+        /**
+         * Moves the app's task to the back, so the screen capture sees the app
+         * below it. Called by GhostScanActivity only after the user agreed to
+         * the capture, while that consent screen is still in front.
+         */
+        fun sendAppToBack() {
+            current?.get()?.moveTaskToBack(true)
+        }
     }
 
     private val lightChannel = "in.sreerajp.qr_studio/ambient_light"
@@ -45,14 +72,34 @@ class MainActivity: FlutterFragmentActivity() {
     private val windowChannel = "in.sreerajp.qr_studio/window"
     private val actionsChannel = "in.sreerajp.qr_studio/actions"
     private var pendingGhostScanCapture: Map<String, Any>? = null
+
+    /** The Flutter call waiting for the user's answer in the "Add networks" screen. */
+    private var pendingWifiResult: MethodChannel.Result? = null
+
+    /**
+     * Opens the system "Add networks" screen for a result. Android requires this:
+     * the Settings app closes at once if it cannot see which app opened it.
+     */
+    private val addWifiNetworksLauncher =
+        registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { activityResult ->
+            val result = pendingWifiResult ?: return@registerForActivityResult
+            pendingWifiResult = null
+            result.success(addNetworksStatus(activityResult.resultCode, activityResult.data))
+        }
     private var ghostScanMethodChannel: MethodChannel? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
         // Before the share plugin reads it (it would crash on a file we may
-        // not open).
-        dropUnreadableSharedFiles(intent)
+        // not open, and it cannot open some storage paths).
+        prepareSharedFiles(intent)
         super.onCreate(savedInstanceState)
+        current = WeakReference(this)
         publishScanBubbleShortcut()
+    }
+
+    override fun onDestroy() {
+        if (current?.get() === this) current = null
+        super.onDestroy()
     }
 
     /**
@@ -102,6 +149,19 @@ class MainActivity: FlutterFragmentActivity() {
                         result.success(true)
                     }
                 }
+                // Keeps the screen awake while an AirQR stream is shown or
+                // read. A window flag, so no WAKE_LOCK permission is needed.
+                "setKeepScreenOn" -> {
+                    val on = call.argument<Boolean>("on") ?: false
+                    runOnUiThread {
+                        if (on) {
+                            window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                        } else {
+                            window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+                        }
+                        result.success(true)
+                    }
+                }
                 else -> result.notImplemented()
             }
         }
@@ -147,10 +207,10 @@ class MainActivity: FlutterFragmentActivity() {
                 val isHidden = call.argument<Boolean>("isHidden") ?: false
 
                 try {
-                    val success = connectToWifi(ssid, password, securityType, isHidden)
-                    result.success(success)
+                    connectToWifi(ssid, password, securityType, isHidden, result)
                 } catch (e: Exception) {
-                    result.error("WIFI_CONNECT_ERROR", e.message, null)
+                    // Never pass the exception text on: it could hold the network details.
+                    result.success(WIFI_FAILED)
                 }
             } else {
                 result.notImplemented()
@@ -204,13 +264,16 @@ class MainActivity: FlutterFragmentActivity() {
                     }
                     "startGhostScan" -> {
                         try {
-                            moveTaskToBack(true)
-                            Handler(Looper.getMainLooper()).postDelayed({
-                                val intent = Intent(this@MainActivity, GhostScanActivity::class.java).apply {
-                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
-                                }
-                                startActivity(intent)
-                            }, 350)
+                            // Open the consent screen now, while the app is in
+                            // front. Starting it after moveTaskToBack() is a
+                            // background start, which MIUI and Android 10+
+                            // block. GhostScanActivity sends the app to the back
+                            // only after the user agrees.
+                            val intent = Intent(this@MainActivity, GhostScanActivity::class.java).apply {
+                                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP)
+                                putExtra(GhostScanActivity.EXTRA_FROM_APP, true)
+                            }
+                            startActivity(intent)
                             result.success(true)
                         } catch (e: Exception) {
                             result.error("GHOST_SCAN_START_ERROR", e.message, null)
@@ -231,7 +294,7 @@ class MainActivity: FlutterFragmentActivity() {
                 when (call.method) {
                     "canDrawOverlays" -> result.success(ScanBubbleService.canDrawOverlays(this))
                     "openOverlayPermissionSettings" -> {
-                        startActivity(ScanBubbleService.overlayPermissionIntent(this))
+                        startActivity(ScanBubbleService.overlayPermissionIntent(this, newTask = false))
                         result.success(true)
                     }
                     "startBubble" -> result.success(ScanBubbleService.start(this))
@@ -282,7 +345,7 @@ class MainActivity: FlutterFragmentActivity() {
     }
 
     override fun onNewIntent(intent: Intent) {
-        dropUnreadableSharedFiles(intent)
+        prepareSharedFiles(intent)
         super.onNewIntent(intent)
         setIntent(intent)
         handleGhostScanIntent(intent)
@@ -353,36 +416,120 @@ class MainActivity: FlutterFragmentActivity() {
     }
 
     /**
-     * This activity takes shared images and PDFs from any app. If a shared
-     * file cannot be opened (no read grant, missing file), the share plugin
-     * throws and the whole app closes. Drop such files here so the app opens
-     * normally instead.
+     * This activity takes shared images and PDFs from any app. Each shared
+     * file the app can read is copied into its private cache, and the intent
+     * then points at the copy, before the share plugin reads it.
+     *
+     * Why: the plugin turns some content URIs (for example files shared from
+     * the system Files app) into plain storage paths, which this app cannot
+     * open without storage permission. A copy in the cache always opens.
+     *
+     * Files that cannot be read (no read grant, missing file) are dropped, so
+     * the plugin does not throw and close the app. Only content URIs are
+     * taken: a file:// URI from another app could point at this app's own
+     * private files.
      */
-    private fun dropUnreadableSharedFiles(intent: Intent?) {
+    private fun prepareSharedFiles(intent: Intent?) {
         if (intent == null) return
         val action = intent.action
         if (action != Intent.ACTION_SEND && action != Intent.ACTION_SEND_MULTIPLE) return
         try {
             if (action == Intent.ACTION_SEND) {
                 val uri = streamUri(intent) ?: return
-                if (!canRead(uri)) {
+                if (isOwnSharedCopy(uri)) return // Already prepared (activity recreated).
+                clearSharedCopies()
+                val copy = copySharedFile(uri, intent.type, 0)
+                if (copy == null) {
                     intent.removeExtra(Intent.EXTRA_STREAM)
+                } else {
+                    intent.putExtra(Intent.EXTRA_STREAM, copy)
                 }
             } else {
                 val uris = streamUris(intent) ?: return
-                val readable = ArrayList(uris.filter { canRead(it) })
-                val dropped = uris.size - readable.size
-                if (dropped > 0) {
-                    if (readable.isEmpty()) {
-                        intent.removeExtra(Intent.EXTRA_STREAM)
-                    } else {
-                        intent.putParcelableArrayListExtra(Intent.EXTRA_STREAM, readable)
-                    }
+                if (uris.isNotEmpty() && uris.all { isOwnSharedCopy(it) }) return
+                clearSharedCopies()
+                val copies = ArrayList<Uri>()
+                uris.forEachIndexed { index, uri ->
+                    copySharedFile(uri, intent.type, index)?.let { copies.add(it) }
+                }
+                if (copies.isEmpty()) {
+                    intent.removeExtra(Intent.EXTRA_STREAM)
+                } else {
+                    intent.putParcelableArrayListExtra(Intent.EXTRA_STREAM, copies)
                 }
             }
         } catch (e: Exception) {
             // Broken extras from the sender: drop them all.
             intent.removeExtra(Intent.EXTRA_STREAM)
+        }
+    }
+
+    /** Folder in the private cache that holds the copy of the newest share. */
+    private fun sharedCopiesDir(): File = File(cacheDir, SHARED_COPIES_DIR)
+
+    private fun clearSharedCopies() {
+        sharedCopiesDir().listFiles()?.forEach { it.delete() }
+    }
+
+    /** True for a file:// URI that points at one of our own share copies. */
+    private fun isOwnSharedCopy(uri: Uri): Boolean {
+        if (uri.scheme != "file") return false
+        val path = uri.path ?: return false
+        return try {
+            val file = File(path).canonicalFile
+            file.parentFile == sharedCopiesDir().canonicalFile && file.isFile
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    /**
+     * Copies one shared content URI into [sharedCopiesDir] under a name this
+     * app chooses (never the sender's name). Returns the copy's file:// URI,
+     * or null when the file cannot be read or is not an image or PDF.
+     *
+     * At most the import limit + 1 byte is copied: a bigger file then fails
+     * the size check in MediaScanService ("too large") and is never read in
+     * full.
+     */
+    private fun copySharedFile(uri: Uri, intentType: String?, index: Int): Uri? {
+        if (uri.scheme != "content") return null
+        val mime = try {
+            contentResolver.getType(uri)
+        } catch (e: Exception) {
+            null
+        } ?: intentType
+        val isPdf = mime == "application/pdf"
+        val isImage = mime?.startsWith("image/") == true
+        if (!isPdf && !isImage) return null
+        val extension = if (isPdf) {
+            "pdf"
+        } else {
+            android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(mime) ?: "img"
+        }
+        val limit = (if (isPdf) MAX_SHARED_PDF_BYTES else MAX_SHARED_IMAGE_BYTES) + 1
+        val dir = sharedCopiesDir()
+        if (!dir.isDirectory && !dir.mkdirs()) return null
+        val target = File(dir, "shared_${System.currentTimeMillis()}_$index.$extension")
+        return try {
+            val input = contentResolver.openInputStream(uri) ?: return null
+            input.use { inStream ->
+                target.outputStream().use { outStream ->
+                    val buffer = ByteArray(64 * 1024)
+                    var copied = 0L
+                    while (copied < limit) {
+                        val wanted = minOf(buffer.size.toLong(), limit - copied).toInt()
+                        val read = inStream.read(buffer, 0, wanted)
+                        if (read < 0) break
+                        outStream.write(buffer, 0, read)
+                        copied += read
+                    }
+                }
+            }
+            Uri.fromFile(target)
+        } catch (e: Exception) {
+            target.delete()
+            null
         }
     }
 
@@ -401,12 +548,6 @@ class MainActivity: FlutterFragmentActivity() {
             @Suppress("DEPRECATION")
             intent.getParcelableArrayListExtra(Intent.EXTRA_STREAM)
         }
-
-    private fun canRead(uri: Uri): Boolean = try {
-        contentResolver.openFileDescriptor(uri, "r")?.use { true } ?: false
-    } catch (e: Exception) {
-        false
-    }
 
     /**
      * This activity is exported, so any app can send this action. Nothing is
@@ -471,41 +612,77 @@ class MainActivity: FlutterFragmentActivity() {
         return null
     }
 
-    private fun connectToWifi(ssid: String, password: String, securityType: String, isHidden: Boolean): Boolean {
-        if (ssid.isEmpty()) return false
+    /**
+     * Adds a Wi-Fi network and answers [result] with one of the WIFI_* statuses.
+     * On Android 11+ the answer comes later, when the user closes the system screen.
+     */
+    private fun connectToWifi(
+        ssid: String,
+        password: String,
+        securityType: String,
+        isHidden: Boolean,
+        result: MethodChannel.Result,
+    ) {
+        if (ssid.isEmpty()) {
+            result.success(WIFI_FAILED)
+            return
+        }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            // Android 10+ (API 29+)
+            // Android 10+ (API 29+). Network suggestions cannot hold a WEP key.
+            if (securityType.contains("WEP")) {
+                result.success(WIFI_UNSUPPORTED)
+                return
+            }
+
             val suggestionBuilder = WifiNetworkSuggestion.Builder()
                 .setSsid(ssid)
                 .setIsHiddenSsid(isHidden)
 
-            if (securityType.contains("WPA3") || securityType.contains("SAE")) {
+            try {
                 if (password.isNotEmpty()) {
-                    suggestionBuilder.setWpa3Passphrase(password)
+                    if (securityType.contains("WPA3") || securityType.contains("SAE")) {
+                        suggestionBuilder.setWpa3Passphrase(password)
+                    } else if (securityType.contains("WPA")) {
+                        suggestionBuilder.setWpa2Passphrase(password)
+                    }
                 }
-            } else if (securityType.contains("WPA") || securityType.contains("WEP")) {
-                if (password.isNotEmpty()) {
-                    suggestionBuilder.setWpa2Passphrase(password)
-                }
+            } catch (_: IllegalArgumentException) {
+                // A passphrase must be 8 to 63 characters.
+                result.success(WIFI_FAILED)
+                return
             }
 
-            val suggestion = suggestionBuilder.build()
-            val suggestionsList = arrayListOf(suggestion)
+            val suggestionsList = arrayListOf(suggestionBuilder.build())
 
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                // Android 11+ (API 30+): System Add Networks dialog
+                // Android 11+ (API 30+): the system "Add networks" screen.
+                if (pendingWifiResult != null) {
+                    // One request at a time.
+                    result.success(WIFI_FAILED)
+                    return
+                }
                 val intent = Intent(Settings.ACTION_WIFI_ADD_NETWORKS).apply {
                     putParcelableArrayListExtra(Settings.EXTRA_WIFI_NETWORK_LIST, suggestionsList)
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                 }
-                startActivity(intent)
-                return true
+                pendingWifiResult = result
+                try {
+                    addWifiNetworksLauncher.launch(intent)
+                } catch (_: ActivityNotFoundException) {
+                    // Some phone makers remove this screen.
+                    pendingWifiResult = null
+                    result.success(WIFI_FAILED)
+                }
             } else {
-                // Android 10 (API 29)
+                // Android 10 (API 29): Android connects later, after the user
+                // allows it from a system notification.
                 val wifiManager = applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
                 val status = wifiManager.addNetworkSuggestions(suggestionsList)
-                return status == WifiManager.STATUS_NETWORK_SUGGESTIONS_SUCCESS
+                result.success(
+                    if (status == WifiManager.STATUS_NETWORK_SUGGESTIONS_SUCCESS ||
+                        status == WifiManager.STATUS_NETWORK_SUGGESTIONS_ERROR_ADD_DUPLICATE
+                    ) WIFI_SUGGESTED else WIFI_FAILED
+                )
             }
         } else {
             // Android 9 and lower (API 24-28)
@@ -538,9 +715,24 @@ class MainActivity: FlutterFragmentActivity() {
                 wifiManager.enableNetwork(netId, true)
                 @Suppress("DEPRECATION")
                 wifiManager.reconnect()
-                return true
+                result.success(WIFI_SAVED)
+            } else {
+                result.success(WIFI_FAILED)
             }
-            return false
+        }
+    }
+
+    /** Turns the "Add networks" screen's answer into a WIFI_* status. */
+    private fun addNetworksStatus(resultCode: Int, data: Intent?): String {
+        if (resultCode != Activity.RESULT_OK) return WIFI_CANCELLED
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return WIFI_SAVED
+        val codes = data?.getIntegerArrayListExtra(Settings.EXTRA_WIFI_NETWORK_RESULT_LIST)
+        // Some phones send RESULT_OK with no list; the user did tap Save.
+        val code = codes?.firstOrNull() ?: return WIFI_SAVED
+        return when (code) {
+            Settings.ADD_WIFI_RESULT_SUCCESS,
+            Settings.ADD_WIFI_RESULT_ALREADY_EXISTS -> WIFI_SAVED
+            else -> WIFI_FAILED
         }
     }
 }

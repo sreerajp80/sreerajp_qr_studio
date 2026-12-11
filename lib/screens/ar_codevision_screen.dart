@@ -158,6 +158,23 @@ class _ArCodevisionScreenState extends State<ArCodevisionScreen>
                   ],
                   selected: {arProvider.hudMode},
                   showSelectedIcon: false,
+                  // Explicit colours: on this dark screen the default
+                  // unselected segment was hard to read.
+                  style: ButtonStyle(
+                    foregroundColor: WidgetStateProperty.resolveWith(
+                      (states) => states.contains(WidgetState.selected)
+                          ? Theme.of(context).colorScheme.onSecondaryContainer
+                          : Theme.of(context).colorScheme.onSurface,
+                    ),
+                    backgroundColor: WidgetStateProperty.resolveWith(
+                      (states) => states.contains(WidgetState.selected)
+                          ? Theme.of(context).colorScheme.secondaryContainer
+                          : Theme.of(context).colorScheme.surfaceContainerHigh,
+                    ),
+                    side: WidgetStatePropertyAll(
+                      BorderSide(color: Theme.of(context).colorScheme.outline),
+                    ),
+                  ),
                   onSelectionChanged: (selection) =>
                       arProvider.setHudMode(selection.first),
                 ),

@@ -82,6 +82,33 @@ class _ScannerScreenState extends State<ScannerScreen>
   String? _lastDismissedClipboardContent;
   String? _lastScannedClipboardContent;
 
+  // Menu values for the two scan sources in the overflow menu.
+  static const String _menuScanPdf = '#scan_pdf';
+  static const String _menuScanClipboard = '#scan_clipboard';
+
+  // The code shown on the result screen that just closed. While the camera
+  // keeps seeing it (detections less than [_repeatGap] apart), it is not
+  // saved again. A different code, or a gap, ends this.
+  static const Duration _repeatGap = Duration(milliseconds: 1500);
+  String? _repeatValue;
+  DateTime? _repeatLastSeen;
+
+  /// True when [value] is the code from the last result screen and it has
+  /// stayed in view since. Detections come several times a second while a
+  /// code is in view, so a gap means it left the frame.
+  bool _isRepeatOfLastScan(String value) {
+    final last = _repeatLastSeen;
+    if (_repeatValue == null || last == null) return false;
+    final now = DateTime.now();
+    if (value == _repeatValue && now.difference(last) < _repeatGap) {
+      _repeatLastSeen = now;
+      return true;
+    }
+    _repeatValue = null;
+    _repeatLastSeen = null;
+    return false;
+  }
+
   // GhostScan screen content detection
   late final GhostScanService _ghostScanService;
   StreamSubscription<GhostScanCapture>? _ghostScanSubscription;
@@ -281,6 +308,19 @@ class _ScannerScreenState extends State<ScannerScreen>
   Future<void> _handleSharedFiles(List<SharedMediaFile> files) async {
     if (files.isEmpty || !mounted) return;
     final sharedFile = files.first;
+    if (files.length > 1) {
+      // Only one shared file is scanned; say so instead of dropping the rest
+      // without a word.
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            AppLocalizations.of(context)
+                .bodySharedOnlyFirstScanned(files.length),
+          ),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
 
     final path = sharedFile.path;
     if (path.toLowerCase().endsWith('.pdf') ||
@@ -464,6 +504,14 @@ class _ScannerScreenState extends State<ScannerScreen>
   }
 
   Future<void> _navigateToRoute(String routeName) async {
+    if (routeName == _menuScanPdf) {
+      _scanPdfDocument();
+      return;
+    }
+    if (routeName == _menuScanClipboard) {
+      _scanFromClipboard();
+      return;
+    }
     if (routeName == '/ghost_scan') {
       _showGhostScanSheet();
       return;
@@ -561,9 +609,13 @@ class _ScannerScreenState extends State<ScannerScreen>
     if (batchProvider.isBatchMode) {
       _processBatchBarcode(barcode);
     } else {
+      // The result screen just closed with this code still in view: do not
+      // save it again until it has left the frame.
+      if (_isRepeatOfLastScan(barcode.rawValue!)) return;
       _processSingleBarcode(
         barcode.rawValue!,
         barcode.type,
+        codeFormat: barcode.format,
         corners: barcode.corners,
         fromCamera: true,
       );
@@ -604,6 +656,7 @@ class _ScannerScreenState extends State<ScannerScreen>
         _processSingleBarcode(
           visibleBarcode.rawValue,
           visibleBarcode.type,
+          codeFormat: visibleBarcode.format,
           corners: visibleBarcode.corners,
           fromCamera: true,
         );
@@ -652,7 +705,11 @@ class _ScannerScreenState extends State<ScannerScreen>
       }
     });
 
-    final item = await batchProvider.addBarcode(rawValue, barcode.type);
+    final item = await batchProvider.addBarcode(
+      rawValue,
+      barcode.type,
+      codeFormat: barcode.format,
+    );
     if (item != null && mounted) {
       // Save to encrypted history database
       final historyProvider = Provider.of<HistoryProvider>(
@@ -687,6 +744,7 @@ class _ScannerScreenState extends State<ScannerScreen>
   void _processSingleBarcode(
     String rawValue,
     CodeContentType format, {
+    CodeFormat? codeFormat,
     List<Offset>? corners,
     String? source,
     bool fromCamera = false,
@@ -712,7 +770,12 @@ class _ScannerScreenState extends State<ScannerScreen>
       _isScanSuccess = true;
     });
 
-    scanProvider.setScanResult(rawValue, format, fromCamera: fromCamera);
+    scanProvider.setScanResult(
+      rawValue,
+      format,
+      fromCamera: fromCamera,
+      codeFormat: codeFormat,
+    );
 
     final historyProvider = Provider.of<HistoryProvider>(
       context,
@@ -757,6 +820,10 @@ class _ScannerScreenState extends State<ScannerScreen>
     Navigator.pushNamed(context, '/result').then((_) async {
       // Reset scanning state when returning from result screen
       if (mounted) {
+        if (fromCamera) {
+          _repeatValue = rawValue;
+          _repeatLastSeen = DateTime.now();
+        }
         setState(() {
           _isScanning = true;
           _isScanSuccess = false;
@@ -951,17 +1018,27 @@ class _ScannerScreenState extends State<ScannerScreen>
             _processSingleBarcode(
               selectedBarcode.rawValue,
               selectedBarcode.format,
+              codeFormat: selectedBarcode.codeFormat,
             );
           },
         ),
       );
     } else if (result.isPdf && result.pdfBarcodes.isNotEmpty) {
       final first = result.pdfBarcodes.first;
-      _processSingleBarcode(first.rawValue, first.format);
+      _processSingleBarcode(
+        first.rawValue,
+        first.format,
+        codeFormat: first.codeFormat,
+      );
     } else if (result.barcodes.isNotEmpty) {
       final first = result.barcodes.first;
       if (first.rawValue != null) {
-        _processSingleBarcode(first.rawValue!, first.type, source: source);
+        _processSingleBarcode(
+          first.rawValue!,
+          first.type,
+          codeFormat: first.format,
+          source: source,
+        );
       }
     }
   }
@@ -1026,10 +1103,11 @@ class _ScannerScreenState extends State<ScannerScreen>
     final l10n = AppLocalizations.of(context);
     return Scaffold(
       appBar: AppBar(
-        title: Text(
-          context.appDisplayName,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
+        // A long name (Sanskrit) shrinks a little instead of being cut.
+        title: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: AlignmentDirectional.centerStart,
+          child: Text(context.appDisplayName, maxLines: 1),
         ),
         elevation: 2,
         actionsPadding: const EdgeInsets.only(right: 4),
@@ -1041,22 +1119,6 @@ class _ScannerScreenState extends State<ScannerScreen>
             icon: const Icon(Icons.photo_library),
             onPressed: _scanGalleryImage,
             tooltip: l10n.tooltipScanFromGallery,
-          ),
-          IconButton(
-            visualDensity: VisualDensity.compact,
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-            icon: const Icon(Icons.picture_as_pdf),
-            onPressed: _scanPdfDocument,
-            tooltip: l10n.tooltipScanPdfDocument,
-          ),
-          IconButton(
-            visualDensity: VisualDensity.compact,
-            padding: const EdgeInsets.symmetric(horizontal: 4),
-            constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
-            icon: const Icon(Icons.content_paste_go),
-            onPressed: () => _scanFromClipboard(),
-            tooltip: l10n.tooltipScanFromClipboard,
           ),
           Consumer<BatchScanProvider>(
             builder: (context, batchProvider, _) {
@@ -1095,6 +1157,21 @@ class _ScannerScreenState extends State<ScannerScreen>
             tooltip: l10n.tooltipMoreOptions,
             onSelected: _navigateToRoute,
             itemBuilder: (BuildContext context) => <PopupMenuEntry<String>>[
+              // PDF and clipboard live here, not as app bar icons, so the
+              // app name has room in the title.
+              _buildMenuItem(
+                context,
+                value: _menuScanPdf,
+                icon: Icons.picture_as_pdf,
+                label: l10n.tooltipScanPdfDocument,
+              ),
+              _buildMenuItem(
+                context,
+                value: _menuScanClipboard,
+                icon: Icons.content_paste_go,
+                label: l10n.tooltipScanFromClipboard,
+              ),
+              const PopupMenuDivider(),
               _buildMenuItem(
                 context,
                 value: '/ghost_scan',
@@ -1629,12 +1706,12 @@ class _ScannerScreenState extends State<ScannerScreen>
           // Viewport instructions
           Positioned(
             bottom: 100,
-            left: 0,
-            right: 0,
+            left: 16,
+            right: 16,
             child: Center(
               child: Container(
                 padding: const EdgeInsets.symmetric(
-                  horizontal: 20,
+                  horizontal: 16,
                   vertical: 10,
                 ),
                 decoration: BoxDecoration(
@@ -1643,7 +1720,7 @@ class _ScannerScreenState extends State<ScannerScreen>
                 ),
                 child: Text(
                   l10n.helpScanViewfinder,
-                  style: const TextStyle(color: Colors.white, fontSize: 16),
+                  style: const TextStyle(color: Colors.white, fontSize: 14),
                   textAlign: TextAlign.center,
                 ),
               ),

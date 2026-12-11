@@ -86,5 +86,20 @@ void main() {
       expect(decrypted.error?.key, AppMessageKey.stegoWrongPassphrase);
       expect(decrypted.isLegacyFormat, isFalse);
     });
+
+    test('a right passphrase after a wrong one clears the old error', () {
+      final parsed = service.parseStegoQr(
+        service.createStegoPayload(
+          secretPayload: 'secret',
+          passphrase: 'right',
+        ),
+      );
+      final failed = service.decryptPayload(parsed, 'wrong');
+      expect(failed.error, isNotNull);
+
+      final unlocked = service.decryptPayload(failed, 'right');
+      expect(unlocked.isUnlocked, isTrue);
+      expect(unlocked.error, isNull);
+    });
   });
 }

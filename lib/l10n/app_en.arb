@@ -28,14 +28,31 @@
   "@bodyWifiOpenSettings": {
     "description": "Message shown when the app cannot open Wi-Fi settings directly"
   },
-  "bodyWifiConnectSuccess": "Connection requested for {ssid}",
-  "@bodyWifiConnectSuccess": {
-    "description": "Message shown when a Wi-Fi direct connection prompt or request is initiated",
+  "bodyWifiSaved": "{ssid} saved. Your phone will connect when the network is in range.",
+  "@bodyWifiSaved": {
+    "description": "Message shown after the user taps Save in Android's 'Add networks' screen for a scanned Wi-Fi network",
     "placeholders": {
       "ssid": {
         "type": "String"
       }
     }
+  },
+  "bodyWifiSuggested": "{ssid} was suggested to Android. Allow it from the notification to connect.",
+  "@bodyWifiSuggested": {
+    "description": "Android 10 only: the Wi-Fi network was suggested; the user must allow it from a system notification",
+    "placeholders": {
+      "ssid": {
+        "type": "String"
+      }
+    }
+  },
+  "bodyWifiCancelled": "Network was not saved.",
+  "@bodyWifiCancelled": {
+    "description": "Message shown when the user closes Android's 'Add networks' screen without saving"
+  },
+  "errorWifiConnectFailed": "Could not add this network. Connect from Wi-Fi Settings.",
+  "@errorWifiConnectFailed": {
+    "description": "Message shown when a Wi-Fi network without a password could not be added automatically"
   },
   "bodyGeoLatLng": "Lat: {latitude}, Lng: {longitude}",
   "@bodyGeoLatLng": {
@@ -169,6 +186,10 @@
         "type": "int"
       }
     }
+  },
+  "labelPdfAllSaved": "All saved",
+  "@labelPdfAllSaved": {
+    "description": "PDF results sheet: label of the greyed-out Save all button when every code is already in history"
   },
   "bodyPdfScanNote": "Scanned from PDF (Page {page})",
   "@bodyPdfScanNote": {
@@ -1218,6 +1239,14 @@
   "@actionResultShareText": {
     "description": "Button that shares the scanned content"
   },
+  "actionResultCopy": "Copy",
+  "@actionResultCopy": {
+    "description": "Short label of the result screen bottom button that copies the scanned text (TalkBack reads the longer actionResultCopyText)"
+  },
+  "actionResultShare": "Share",
+  "@actionResultShare": {
+    "description": "Short label of the result screen bottom button that shares the scanned text (TalkBack reads the longer actionResultShareText)"
+  },
   "actionResultShareDecoyText": "Share Decoy Text",
   "@actionResultShareDecoyText": {
     "description": "Button that shares the visible content of a code hiding a secret"
@@ -1307,7 +1336,7 @@
       }
     }
   },
-  "helpSafetyTrustSource": "Only open this URL if you trust the source",
+  "helpSafetyTrustSource": "Only open this URL if you trust the source.",
   "@helpSafetyTrustSource": {
     "description": "Advice shown when the link passed the checks but still needs care"
   },
@@ -2116,12 +2145,12 @@
   "@labelSettingsUrlSafetyProviders": {
     "description": "Settings card that opens the URL safety providers page"
   },
-  "descSettingsUrlSafetyProviders": "{count} provider(s) active",
+  "descSettingsUrlSafetyProviders": "{count, plural, =0{No providers active} =1{1 provider active} other{{count} providers active}}",
   "@descSettingsUrlSafetyProviders": {
-    "description": "Summary under the URL safety providers card",
+    "description": "Summary under the URL safety providers card: how many providers are turned on",
     "placeholders": {
       "count": {
-        "type": "String"
+        "type": "int"
       }
     }
   },
@@ -2249,6 +2278,10 @@
   "@errorStegoPassphraseEmpty": {
     "description": "Shown when the unlock box was left blank"
   },
+  "errorAirQrCodeEmpty": "Enter the session code",
+  "@errorAirQrCodeEmpty": {
+    "description": "Shown under the AirQR session code box when it was left blank"
+  },
   "bodyStegoBiometricReason": "Authenticate to view StegoQR secret payload",
   "@bodyStegoBiometricReason": {
     "description": "Text shown in the system fingerprint or face unlock dialog"
@@ -2261,32 +2294,17 @@
   "@errorMediaNoCodeInPdf": {
     "description": "Shown when a chosen PDF holds no code"
   },
-  "errorMediaImagePickFailed": "Failed to pick or scan image: {error}",
+  "errorMediaImagePickFailed": "Could not open this image. Please choose another one.",
   "@errorMediaImagePickFailed": {
-    "description": "Shown when a picture could not be opened or read",
-    "placeholders": {
-      "error": {
-        "type": "String"
-      }
-    }
+    "description": "Shown when a picture could not be opened or read. The technical error is only logged, never shown."
   },
-  "errorMediaImageAnalyzeFailed": "Error analyzing image: {error}",
+  "errorMediaImageAnalyzeFailed": "Could not read this image. It may be damaged.",
   "@errorMediaImageAnalyzeFailed": {
-    "description": "Shown when a picture could not be analysed",
-    "placeholders": {
-      "error": {
-        "type": "String"
-      }
-    }
+    "description": "Shown when a picture could not be analysed. The technical error is only logged, never shown."
   },
-  "errorMediaPdfPickFailed": "Failed to pick or parse PDF: {error}",
+  "errorMediaPdfPickFailed": "Could not open this PDF. Please choose another file.",
   "@errorMediaPdfPickFailed": {
-    "description": "Shown when a PDF could not be opened or read",
-    "placeholders": {
-      "error": {
-        "type": "String"
-      }
-    }
+    "description": "Shown when a PDF could not be picked or opened. The technical error is only logged, never shown."
   },
   "errorMediaImageTooLarge": "This image is too large to scan (over {maxMb} MB).",
   "@errorMediaImageTooLarge": {
@@ -2315,14 +2333,18 @@
       }
     }
   },
-  "errorMediaPdfScanFailed": "Failed to scan PDF document: {error}",
-  "@errorMediaPdfScanFailed": {
-    "description": "Shown when a PDF could not be scanned",
+  "bodySharedOnlyFirstScanned": "Only the first of {count} shared files was scanned.",
+  "@bodySharedOnlyFirstScanned": {
+    "description": "Note shown when several images or PDFs are shared to the app at once; only the first one is scanned. count is the total number shared (2 or more)",
     "placeholders": {
-      "error": {
-        "type": "String"
+      "count": {
+        "type": "int"
       }
     }
+  },
+  "errorMediaPdfScanFailed": "Could not open this PDF. It may be damaged or password-protected.",
+  "@errorMediaPdfScanFailed": {
+    "description": "Shown when a PDF could not be opened or scanned (damaged or password-protected file). The technical error is only logged, never shown."
   },
   "errorStegoBiometricCanceled": "Biometric authentication canceled or failed.",
   "@errorStegoBiometricCanceled": {
@@ -2511,6 +2533,10 @@
   "labelPatternUserInfo": "@ hides real site",
   "@labelPatternUserInfo": {
     "description": "Suspicious pattern: text before an @ sign in a link looks like a site name but is not where the link goes"
+  },
+  "labelPatternBrandLookalike": "Fake brand name",
+  "@labelPatternBrandLookalike": {
+    "description": "Link-check pattern: the site name copies a well-known brand with swapped letters, such as paypa1 for paypal"
   },
   "labelPatternUnusualPort": "Unusual port",
   "@labelPatternUnusualPort": {
@@ -3146,11 +3172,11 @@
   "@labelFeatureBiometricGuardChip3": {
     "description": "Features screen: highlight chip 3 of the biometric and screen guard feature (max 22 characters)"
   },
-  "titleFeatureOfflinePrivacy": "100% offline privacy",
+  "titleFeatureOfflinePrivacy": "Private by default",
   "@titleFeatureOfflinePrivacy": {
     "description": "Features screen: title of the offline privacy feature"
   },
-  "descFeatureOfflinePrivacy": "Scans, decodes, and analyzes barcodes completely on your phone without sending any data to external servers by default.",
+  "descFeatureOfflinePrivacy": "Scans, decodes and analyzes codes on your phone. Nothing is sent anywhere unless you turn on online link checks, which send only the link to the services you chose.",
   "@descFeatureOfflinePrivacy": {
     "description": "Features screen: description of the offline privacy feature"
   },
@@ -3182,7 +3208,7 @@
   "@titleDecryptPayload": {
     "description": "Title of manual decryption dialog"
   },
-  "descDecryptPayload": "Enter the passphrase or session code to decrypt this ciphertext payload.",
+  "descDecryptPayload": "Enter the passphrase or session code to unlock this encrypted text.",
   "@descDecryptPayload": {
     "description": "Description in the manual decryption dialog"
   },
@@ -3946,11 +3972,11 @@
   "@labelOnboardingSlide3Badge": {
     "description": "Badge tag for offline privacy model slide"
   },
-  "titleOnboardingSlide3": "100% offline privacy",
+  "titleOnboardingSlide3": "Private by default",
   "@titleOnboardingSlide3": {
     "description": "Title for third onboarding slide explaining privacy"
   },
-  "bodyOnboardingSlide3": "Your scans and personal data never leave your phone. There are no analytics SDKs, no trackers, and no remote servers watching your habits.",
+  "bodyOnboardingSlide3": "Scans, history and keys stay on your phone. No analytics, no ads, no trackers. Online link checks are off until you turn them on; then only the link is sent to the services you chose.",
   "@bodyOnboardingSlide3": {
     "description": "Description for third onboarding slide explaining offline architecture"
   },
@@ -6040,5 +6066,30 @@
         "type": "String"
       }
     }
+  },
+  "bodyVerdictMinorNotes": "{count, plural, =1{No serious issues (1 note)} other{No serious issues ({count} notes)}}",
+  "@bodyVerdictMinorNotes": {
+    "description": "Safety summary headline when the link scored safe but some checks left minor notes (for example a possible short link)",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "labelFormatAirQrStream": "AirQR stream",
+  "@labelFormatAirQrStream": {
+    "description": "History details chip: the code arrived as an AirQR stream of many moving QR codes"
+  },
+  "errorCodeForgeLowContrast": "Colors are too close. Scanners may not read this code.",
+  "@errorCodeForgeLowContrast": {
+    "description": "CodeForge warning: the code colour and the background colour are too similar to scan"
+  },
+  "errorCodeForgeInvertedColors": "Light code on a dark background. Many scanners cannot read this.",
+  "@errorCodeForgeInvertedColors": {
+    "description": "CodeForge warning: the code is lighter than its background, which many scanners cannot read"
+  },
+  "titleCodeForgeSafetyIssues": "Link problems",
+  "@titleCodeForgeSafetyIssues": {
+    "description": "CodeForge: title of the sheet that lists the problems found in the link (max 20 characters)"
   }
 }

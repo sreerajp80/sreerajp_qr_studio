@@ -1,7 +1,47 @@
+import 'dart:io';
+import 'dart:typed_data';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sreerajp_qr_studio/models/app_message.dart';
 import 'package:sreerajp_qr_studio/services/media_scan_service.dart';
 import 'package:sreerajp_qr_studio/models/code_content_type.dart';
+import 'package:sreerajp_qr_studio/models/code_format.dart';
+import 'package:sreerajp_qr_studio/models/decode_profile.dart';
+import 'package:sreerajp_qr_studio/models/scanned_code.dart';
+import 'package:sreerajp_qr_studio/services/barcode_decoder/barcode_decoder_service.dart';
+
+/// Decoder that always fails, to reach the error paths.
+class _ThrowingDecoder implements BarcodeDecoder {
+  @override
+  Future<List<ScannedCode>> decodeImageFile(
+    String path, {
+    List<CodeFormat> formats = CodeFormat.allReadable,
+    DecodeProfile profile = DecodeProfile.thorough,
+    int maxSymbols = 8,
+  }) async => throw const FileSystemException('cannot read');
+
+  @override
+  Future<List<ScannedCode>> decodeEncodedImage(
+    Uint8List encoded, {
+    List<CodeFormat> formats = CodeFormat.allReadable,
+    DecodeProfile profile = DecodeProfile.thorough,
+    int maxSymbols = 8,
+  }) async => throw const FileSystemException('cannot read');
+
+  @override
+  Future<List<ScannedCode>> decodePixels(DecodeRequest request) async =>
+      throw const FileSystemException('cannot read');
+
+  @override
+  Future<List<ScannedCode>> decodeRgba(
+    Uint8List rgba,
+    int width,
+    int height, {
+    List<CodeFormat> formats = CodeFormat.allReadable,
+    DecodeProfile profile = DecodeProfile.thorough,
+    int maxSymbols = 8,
+  }) async => throw const FileSystemException('cannot read');
+}
 
 void main() {
   group('PdfPageBarcode', () {
@@ -46,18 +86,42 @@ void main() {
     test('carries error message when parsing fails', () {
       const result = MediaScanResult(
         isPdf: true,
-        errorMessage: AppMessage(
-          AppMessageKey.mediaPdfPickFailed,
-          args: {'error': 'Failed to parse PDF file.'},
-        ),
+        errorMessage: AppMessage(AppMessageKey.mediaPdfPickFailed),
       );
 
       expect(result.hasBarcodes, isFalse);
       expect(result.errorMessage?.key, AppMessageKey.mediaPdfPickFailed);
-      expect(
-        result.errorMessage?.args['error'],
-        equals('Failed to parse PDF file.'),
-      );
     });
+  });
+
+  group('MediaScanService errors', () {
+    test(
+      'a PDF that cannot be opened gives a message with no raw error',
+      () async {
+        final service = MediaScanService(decoder: _ThrowingDecoder());
+
+        final result = await service.scanPdfFile('does_not_exist.pdf');
+
+        expect(result.isPdf, isTrue);
+        expect(result.hasBarcodes, isFalse);
+        expect(result.errorMessage?.key, AppMessageKey.mediaPdfScanFailed);
+        expect(result.errorMessage?.args, isEmpty);
+      },
+    );
+
+    test(
+      'an image that cannot be decoded gives a message with no raw error',
+      () async {
+        final service = MediaScanService(decoder: _ThrowingDecoder());
+
+        final result = await service.scanImageFile(
+          'does_not_exist.png',
+          enableDistanceEnhancement: false,
+        );
+
+        expect(result.errorMessage?.key, AppMessageKey.mediaImageAnalyzeFailed);
+        expect(result.errorMessage?.args, isEmpty);
+      },
+    );
   });
 }

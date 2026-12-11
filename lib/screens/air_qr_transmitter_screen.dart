@@ -13,6 +13,7 @@ import 'package:sreerajp_qr_studio/models/scan_record.dart';
 import 'package:sreerajp_qr_studio/providers/history_provider.dart';
 import 'package:sreerajp_qr_studio/services/air_qr_service.dart';
 import 'package:sreerajp_qr_studio/services/device_sync_service.dart';
+import 'package:sreerajp_qr_studio/services/keep_screen_on_service.dart';
 import 'package:sreerajp_qr_studio/widgets/secure_screen.dart';
 
 enum AirQrTransmitMode { customText, deviceSync }
@@ -49,6 +50,24 @@ class _AirQrTransmitterScreenState extends State<AirQrTransmitterScreen>
   List<AirQrFrame> _encodedFrames = [];
   int _currentFrameIndex = 0;
   Timer? _broadcastTimer;
+
+  /// The moving QR, so it can be scrolled fully into view when a stream
+  /// starts (a long message pushes it down).
+  final GlobalKey _qrBoxKey = GlobalKey();
+
+  /// True while this screen holds the screen awake (only while streaming:
+  /// a sleeping screen stops the transfer).
+  bool _holdingScreenOn = false;
+
+  void _holdScreenOn(bool hold) {
+    if (hold == _holdingScreenOn) return;
+    _holdingScreenOn = hold;
+    if (hold) {
+      KeepScreenOnService.instance.acquire();
+    } else {
+      KeepScreenOnService.instance.release();
+    }
+  }
 
   @override
   void initState() {
@@ -112,6 +131,7 @@ class _AirQrTransmitterScreenState extends State<AirQrTransmitterScreen>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _broadcastTimer?.cancel();
+    _holdScreenOn(false);
     _textController.dispose();
     _passphraseController.dispose();
     super.dispose();
@@ -275,6 +295,19 @@ class _AirQrTransmitterScreenState extends State<AirQrTransmitterScreen>
     setState(() {
       _isBroadcasting = true;
     });
+    _holdScreenOn(true);
+    // The message box shrinks while streaming; then bring the whole QR into
+    // view so the receiver can read it without the user scrolling.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final target = _qrBoxKey.currentContext;
+      if (!mounted || target == null) return;
+      Scrollable.ensureVisible(
+        target,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOut,
+        alignment: 0.5,
+      );
+    });
 
     _broadcastTimer = Timer.periodic(Duration(milliseconds: intervalMs), (_) {
       if (mounted) {
@@ -300,6 +333,7 @@ class _AirQrTransmitterScreenState extends State<AirQrTransmitterScreen>
 
   void _stopBroadcasting() {
     _broadcastTimer?.cancel();
+    _holdScreenOn(false);
     if (mounted) {
       setState(() {
         _isBroadcasting = false;
@@ -340,8 +374,10 @@ class _AirQrTransmitterScreenState extends State<AirQrTransmitterScreen>
                 if (_mode == AirQrTransmitMode.customText) ...[
                   TextField(
                     controller: _textController,
-                    minLines: 6,
-                    maxLines: 12,
+                    // Smaller while streaming, so the moving QR fits on
+                    // screen with the message.
+                    minLines: _isBroadcasting ? 2 : 6,
+                    maxLines: _isBroadcasting ? 3 : 12,
                     decoration: InputDecoration(
                       labelText: l10n.labelAirQrPayload,
                       hintText: l10n.helpAirQrPayload,
@@ -411,6 +447,9 @@ class _AirQrTransmitterScreenState extends State<AirQrTransmitterScreen>
                           TextField(
                             controller: _passphraseController,
                             obscureText: !_isPassphraseVisible,
+                            // Secret: the keyboard must not learn it, even when shown.
+                            enableSuggestions: false,
+                            autocorrect: false,
                             decoration: InputDecoration(
                               labelText: l10n.labelAirQrSyncPassphrase,
                               hintText: l10n.helpAirQrSyncPassphrase,
@@ -515,6 +554,7 @@ class _AirQrTransmitterScreenState extends State<AirQrTransmitterScreen>
 
                 // Real High-Speed QR Visual Display Box
                 Center(
+                  key: _qrBoxKey,
                   child: Container(
                     width: 290,
                     height: 290,

@@ -80,6 +80,8 @@ String appMessageText(AppLocalizations l10n, AppMessage message) {
       return l10n.labelPatternUserInfo;
     case AppMessageKey.patternUnusualPort:
       return l10n.labelPatternUnusualPort;
+    case AppMessageKey.patternBrandLookalike:
+      return l10n.labelPatternBrandLookalike;
     case AppMessageKey.patternUnavailable:
       return l10n.bodyPatternUnavailable;
 
@@ -267,17 +269,17 @@ String appMessageText(AppLocalizations l10n, AppMessage message) {
 
     // reading codes from pictures and PDFs
     case AppMessageKey.mediaImagePickFailed:
-      return l10n.errorMediaImagePickFailed(args['error'] ?? '');
+      return l10n.errorMediaImagePickFailed;
     case AppMessageKey.mediaNoCodeInImage:
       return l10n.errorMediaNoCodeInImage;
     case AppMessageKey.mediaImageAnalyzeFailed:
-      return l10n.errorMediaImageAnalyzeFailed(args['error'] ?? '');
+      return l10n.errorMediaImageAnalyzeFailed;
     case AppMessageKey.mediaPdfPickFailed:
-      return l10n.errorMediaPdfPickFailed(args['error'] ?? '');
+      return l10n.errorMediaPdfPickFailed;
     case AppMessageKey.mediaNoCodeInPdf:
       return l10n.errorMediaNoCodeInPdf;
     case AppMessageKey.mediaPdfScanFailed:
-      return l10n.errorMediaPdfScanFailed(args['error'] ?? '');
+      return l10n.errorMediaPdfScanFailed;
     case AppMessageKey.mediaImageTooLarge:
       return l10n.errorMediaImageTooLarge(args['maxMb'] ?? '');
     case AppMessageKey.mediaPdfTooLarge:
@@ -296,6 +298,10 @@ String appMessageText(AppLocalizations l10n, AppMessage message) {
     // CodeForge input checks
     case AppMessageKey.codeForgeContentEmpty:
       return l10n.errorCodeForgeContentEmpty;
+    case AppMessageKey.codeForgeLowContrast:
+      return l10n.errorCodeForgeLowContrast;
+    case AppMessageKey.codeForgeInvertedColors:
+      return l10n.errorCodeForgeInvertedColors;
     case AppMessageKey.codeForgeTextTooLong:
       return l10n.errorCodeForgeTextTooLong(args['max'] ?? '');
     case AppMessageKey.codeForgeWifiSsidRequired:

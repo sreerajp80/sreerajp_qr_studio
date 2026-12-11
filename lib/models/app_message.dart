@@ -47,6 +47,7 @@ enum AppMessageKey {
   patternManySubdomains,
   patternUserInfo,
   patternUnusualPort,
+  patternBrandLookalike,
 
   // --- URL shorteners ---
   shortenerKnown,
@@ -169,6 +170,8 @@ enum AppMessageKey {
 
   // --- CodeForge input checks ---
   codeForgeContentEmpty,
+  codeForgeLowContrast,
+  codeForgeInvertedColors,
   codeForgeTextTooLong,
   codeForgeWifiSsidRequired,
   codeForgeUpiVpaRequired,

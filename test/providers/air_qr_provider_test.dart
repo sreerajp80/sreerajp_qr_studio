@@ -64,6 +64,10 @@ void main() {
       expect(record.category, equals('air_qr'));
       expect(record.barcodeFormat, equals('airQrStream'));
       expect(record.metadata?['isAirQr'], isTrue);
+      // No fixed English note or fake location (they showed in every
+      // language, with a location pin).
+      expect(record.notes, isNull);
+      expect(record.locationTag, isNull);
     });
   });
 }

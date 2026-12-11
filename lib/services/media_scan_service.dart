@@ -12,6 +12,7 @@ import 'package:sreerajp_qr_studio/services/barcode_decoder/barcode_decoder_serv
 import 'package:sreerajp_qr_studio/services/distance_enhancement_service.dart';
 import 'package:sreerajp_qr_studio/models/code_content_type.dart';
 import 'package:sreerajp_qr_studio/models/distance_enhanced_scan_result.dart';
+import 'package:sreerajp_qr_studio/models/code_format.dart';
 import 'package:sreerajp_qr_studio/models/scanned_code.dart';
 
 /// Represents a barcode found on a specific page of a PDF document.
@@ -20,10 +21,14 @@ class PdfPageBarcode {
   final String rawValue;
   final CodeContentType format;
 
+  /// The symbology (QR Code, EAN-13, ...), saved to history as the format.
+  final CodeFormat codeFormat;
+
   const PdfPageBarcode({
     required this.pageNumber,
     required this.rawValue,
     required this.format,
+    this.codeFormat = CodeFormat.unknown,
   });
 }
 
@@ -89,11 +94,8 @@ class MediaScanService {
       );
     } catch (e, st) {
       AppLogger.error('Error picking image', error: e, stackTrace: st);
-      return MediaScanResult(
-        errorMessage: AppMessage(
-          AppMessageKey.mediaImagePickFailed,
-          args: {'error': '$e'},
-        ),
+      return const MediaScanResult(
+        errorMessage: AppMessage(AppMessageKey.mediaImagePickFailed),
       );
     }
   }
@@ -144,11 +146,8 @@ class MediaScanService {
       );
     } catch (e, st) {
       AppLogger.error('Error scanning image file', error: e, stackTrace: st);
-      return MediaScanResult(
-        errorMessage: AppMessage(
-          AppMessageKey.mediaImageAnalyzeFailed,
-          args: {'error': '$e'},
-        ),
+      return const MediaScanResult(
+        errorMessage: AppMessage(AppMessageKey.mediaImageAnalyzeFailed),
       );
     }
   }
@@ -169,12 +168,9 @@ class MediaScanService {
       return await scanPdfFile(path, onProgress: onProgress);
     } catch (e, st) {
       AppLogger.error('Error picking PDF', error: e, stackTrace: st);
-      return MediaScanResult(
+      return const MediaScanResult(
         isPdf: true,
-        errorMessage: AppMessage(
-          AppMessageKey.mediaPdfPickFailed,
-          args: {'error': '$e'},
-        ),
+        errorMessage: AppMessage(AppMessageKey.mediaPdfPickFailed),
       );
     }
   }
@@ -224,6 +220,7 @@ class MediaScanService {
                     pageNumber: i,
                     rawValue: bc.rawValue!,
                     format: bc.type,
+                    codeFormat: bc.format,
                   ),
                 );
               }
@@ -256,12 +253,9 @@ class MediaScanService {
       );
     } catch (e, st) {
       AppLogger.error('Error scanning PDF file', error: e, stackTrace: st);
-      return MediaScanResult(
+      return const MediaScanResult(
         isPdf: true,
-        errorMessage: AppMessage(
-          AppMessageKey.mediaPdfScanFailed,
-          args: {'error': '$e'},
-        ),
+        errorMessage: AppMessage(AppMessageKey.mediaPdfScanFailed),
       );
     }
   }

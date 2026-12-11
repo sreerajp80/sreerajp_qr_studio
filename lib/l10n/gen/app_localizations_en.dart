@@ -32,9 +32,21 @@ class AppLocalizationsEn extends AppLocalizations {
       'Password copied. Open Wi-Fi Settings on your device to connect.';
 
   @override
-  String bodyWifiConnectSuccess(String ssid) {
-    return 'Connection requested for $ssid';
+  String bodyWifiSaved(String ssid) {
+    return '$ssid saved. Your phone will connect when the network is in range.';
   }
+
+  @override
+  String bodyWifiSuggested(String ssid) {
+    return '$ssid was suggested to Android. Allow it from the notification to connect.';
+  }
+
+  @override
+  String get bodyWifiCancelled => 'Network was not saved.';
+
+  @override
+  String get errorWifiConnectFailed =>
+      'Could not add this network. Connect from Wi-Fi Settings.';
 
   @override
   String bodyGeoLatLng(String latitude, String longitude) {
@@ -115,6 +127,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String actionPdfSaveAll(int count) {
     return 'Save all ($count)';
   }
+
+  @override
+  String get labelPdfAllSaved => 'All saved';
 
   @override
   String bodyPdfScanNote(int page) {
@@ -846,6 +861,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get actionResultShareText => 'Share Text';
 
   @override
+  String get actionResultCopy => 'Copy';
+
+  @override
+  String get actionResultShare => 'Share';
+
+  @override
   String get actionResultShareDecoyText => 'Share Decoy Text';
 
   @override
@@ -923,7 +944,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get helpSafetyTrustSource =>
-      'Only open this URL if you trust the source';
+      'Only open this URL if you trust the source.';
 
   @override
   String get titleSafetyResults => 'Check results:';
@@ -1518,8 +1539,15 @@ class AppLocalizationsEn extends AppLocalizations {
   String get labelSettingsUrlSafetyProviders => 'URL Safety Providers';
 
   @override
-  String descSettingsUrlSafetyProviders(String count) {
-    return '$count provider(s) active';
+  String descSettingsUrlSafetyProviders(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count providers active',
+      one: '1 provider active',
+      zero: 'No providers active',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -1608,6 +1636,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get errorStegoPassphraseEmpty => 'Passphrase cannot be empty';
 
   @override
+  String get errorAirQrCodeEmpty => 'Enter the session code';
+
+  @override
   String get bodyStegoBiometricReason =>
       'Authenticate to view StegoQR secret payload';
 
@@ -1620,19 +1651,16 @@ class AppLocalizationsEn extends AppLocalizations {
       'No barcodes or QR codes found in PDF document.';
 
   @override
-  String errorMediaImagePickFailed(String error) {
-    return 'Failed to pick or scan image: $error';
-  }
+  String get errorMediaImagePickFailed =>
+      'Could not open this image. Please choose another one.';
 
   @override
-  String errorMediaImageAnalyzeFailed(String error) {
-    return 'Error analyzing image: $error';
-  }
+  String get errorMediaImageAnalyzeFailed =>
+      'Could not read this image. It may be damaged.';
 
   @override
-  String errorMediaPdfPickFailed(String error) {
-    return 'Failed to pick or parse PDF: $error';
-  }
+  String get errorMediaPdfPickFailed =>
+      'Could not open this PDF. Please choose another file.';
 
   @override
   String errorMediaImageTooLarge(String maxMb) {
@@ -1650,9 +1678,13 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String errorMediaPdfScanFailed(String error) {
-    return 'Failed to scan PDF document: $error';
+  String bodySharedOnlyFirstScanned(int count) {
+    return 'Only the first of $count shared files was scanned.';
   }
+
+  @override
+  String get errorMediaPdfScanFailed =>
+      'Could not open this PDF. It may be damaged or password-protected.';
 
   @override
   String get errorStegoBiometricCanceled =>
@@ -1797,6 +1829,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get labelPatternUserInfo => '@ hides real site';
+
+  @override
+  String get labelPatternBrandLookalike => 'Fake brand name';
 
   @override
   String get labelPatternUnusualPort => 'Unusual port';
@@ -2310,11 +2345,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get labelFeatureBiometricGuardChip3 => 'Encrypted Storage';
 
   @override
-  String get titleFeatureOfflinePrivacy => '100% offline privacy';
+  String get titleFeatureOfflinePrivacy => 'Private by default';
 
   @override
   String get descFeatureOfflinePrivacy =>
-      'Scans, decodes, and analyzes barcodes completely on your phone without sending any data to external servers by default.';
+      'Scans, decodes and analyzes codes on your phone. Nothing is sent anywhere unless you turn on online link checks, which send only the link to the services you chose.';
 
   @override
   String get labelFeatureOfflinePrivacyChip1 => 'No Telemetry';
@@ -2340,7 +2375,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get descDecryptPayload =>
-      'Enter the passphrase or session code to decrypt this ciphertext payload.';
+      'Enter the passphrase or session code to unlock this encrypted text.';
 
   @override
   String get labelCipherMode => 'Cipher Mode';
@@ -2911,11 +2946,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get labelOnboardingSlide3Badge => 'Zero tracking';
 
   @override
-  String get titleOnboardingSlide3 => '100% offline privacy';
+  String get titleOnboardingSlide3 => 'Private by default';
 
   @override
   String get bodyOnboardingSlide3 =>
-      'Your scans and personal data never leave your phone. There are no analytics SDKs, no trackers, and no remote servers watching your habits.';
+      'Scans, history and keys stay on your phone. No analytics, no ads, no trackers. Online link checks are off until you turn them on; then only the link is sent to the services you chose.';
 
   @override
   String get bodyOnboardingSlide3Bullet1 =>
@@ -4733,4 +4768,29 @@ class AppLocalizationsEn extends AppLocalizations {
   String bodyHistoryRowMeta(String type, String time) {
     return '$type · $time';
   }
+
+  @override
+  String bodyVerdictMinorNotes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'No serious issues ($count notes)',
+      one: 'No serious issues (1 note)',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get labelFormatAirQrStream => 'AirQR stream';
+
+  @override
+  String get errorCodeForgeLowContrast =>
+      'Colors are too close. Scanners may not read this code.';
+
+  @override
+  String get errorCodeForgeInvertedColors =>
+      'Light code on a dark background. Many scanners cannot read this.';
+
+  @override
+  String get titleCodeForgeSafetyIssues => 'Link problems';
 }

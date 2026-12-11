@@ -193,6 +193,84 @@ void main() {
       expect(searchGoogle.first.rawContent, contains('google.com'));
     });
 
+    test('the URLs filter also shows app links such as wa.me', () async {
+      for (final r in [
+        ('u', 'https://example.com', 'url'),
+        ('a', 'https://wa.me/919876543210', 'applink'),
+        ('w', 'WIFI:S:HomeNet;;', 'wifi'),
+      ]) {
+        await dbService.insertRecord(
+          ScanRecord(
+            id: r.$1,
+            timestamp: DateTime.now(),
+            rawContent: r.$2,
+            barcodeFormat: 'qrCode',
+            category: r.$3,
+          ),
+        );
+      }
+
+      final urls = await dbService.getRecords(category: 'url');
+      expect(urls.map((r) => r.id).toSet(), {'u', 'a'});
+    });
+
+    test('search finds a format by its standard name', () async {
+      await dbService.insertRecord(
+        ScanRecord(
+          id: 'e',
+          timestamp: DateTime.now(),
+          rawContent: '8901234567890',
+          barcodeFormat: 'ean13',
+          category: 'barcode',
+        ),
+      );
+      expect(await dbService.getRecords(searchQuery: 'EAN-13'), hasLength(1));
+      expect(await dbService.getRecords(searchQuery: 'qr'), isEmpty);
+    });
+
+    test('old AirQR and batch rows hide their fixed English text', () async {
+      await dbService.insertRecord(
+        ScanRecord(
+          id: 'air',
+          timestamp: DateTime.now(),
+          rawContent: 'hello',
+          barcodeFormat: ScanRecord.airQrStreamFormat,
+          category: 'air_qr',
+          notes: HistoryDatabaseService.legacyAirQrNote,
+          locationTag: HistoryDatabaseService.legacyAirQrLocation,
+          metadata: const {'isAirQr': true},
+        ),
+      );
+      await dbService.insertRecord(
+        ScanRecord(
+          id: 'batch',
+          timestamp: DateTime.now(),
+          rawContent: 'item',
+          barcodeFormat: 'code128',
+          category: 'barcode',
+          notes: HistoryDatabaseService.legacyBatchNote,
+          metadata: const {'isBatch': true},
+        ),
+      );
+      await dbService.insertRecord(
+        ScanRecord(
+          id: 'mine',
+          timestamp: DateTime.now(),
+          rawContent: 'text',
+          barcodeFormat: 'qrCode',
+          category: 'text',
+          // The same words typed by the user on a normal row stay.
+          notes: HistoryDatabaseService.legacyBatchNote,
+        ),
+      );
+
+      final byId = {for (final r in await dbService.getRecords()) r.id: r};
+      expect(byId['air']!.notes, isNull);
+      expect(byId['air']!.locationTag, isNull);
+      expect(byId['batch']!.notes, isNull);
+      expect(byId['mine']!.notes, HistoryDatabaseService.legacyBatchNote);
+    });
+
     test('toggleFavorite updates favorite status', () async {
       await dbService.insertRecord(
         ScanRecord(

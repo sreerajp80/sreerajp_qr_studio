@@ -295,4 +295,48 @@ void main() {
       });
     });
   });
+
+  group('CodeForgeService.colorWarning', () {
+    final service = CodeForgeService();
+    const base = CodeForgeConfig();
+
+    test('black on white is fine', () {
+      expect(service.colorWarning(base), isNull);
+    });
+
+    test('black on black is too little contrast', () {
+      final config = base.copyWith(backgroundColorValue: 0xFF000000);
+      expect(
+        service.colorWarning(config)?.key,
+        AppMessageKey.codeForgeLowContrast,
+      );
+    });
+
+    test('white on black is an inverted code', () {
+      final config = base.copyWith(
+        foregroundColorValue: 0xFFFFFFFF,
+        backgroundColorValue: 0xFF000000,
+      );
+      expect(
+        service.colorWarning(config)?.key,
+        AppMessageKey.codeForgeInvertedColors,
+      );
+    });
+
+    test('an eye colour close to the background is caught too', () {
+      final config = base.copyWith(eyeOuterColorValue: 0xFFF5F5F5);
+      expect(
+        service.colorWarning(config)?.key,
+        AppMessageKey.codeForgeLowContrast,
+      );
+    });
+
+    test('contrast ratio is 21 for black on white and 1 for the same', () {
+      expect(
+        CodeForgeService.contrastRatio(0xFF000000, 0xFFFFFFFF),
+        closeTo(21, 0.01),
+      );
+      expect(CodeForgeService.contrastRatio(0xFF123456, 0xFF123456), 1);
+    });
+  });
 }

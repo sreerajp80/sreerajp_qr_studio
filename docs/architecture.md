@@ -32,6 +32,10 @@ structure, providers, services, models or screens.
   capture) with camera controls (zoom, exposure, torch, lens switch, distance assist).
 - Link safety: 6 offline checks (HTTPS, certificate, redirects, suspicious patterns, shorteners,
   homographs) plus optional online reputation checks with user-supplied API keys.
+  The score is 100 minus a penalty for each real finding, by how serious it is (low 10,
+  medium 25, high 50, critical 100; skipped and unfinished checks take nothing off).
+  One set of bands drives every colour: safe 80–100 (green), caution 60–79 (amber),
+  danger 0–59 (red) — `SafetyLevel` and `SafetyLevelStyle`.
 - A sandboxed page preview to inspect a link before opening it in a browser.
 - Quishing Guard: a reminder to check printed codes for fake stickers by hand (no image analysis).
 - StegoQR: hidden, encrypted QR content (AES-256-GCM), with optional biometric reveal.
@@ -294,7 +298,8 @@ All models are immutable (`const` constructors, `copyWith`).
 |---|---|
 | `ScanRecord` | One history entry (content, format, category, safety score, notes, location, favorite, metadata) |
 | `ScannedCode`, `ScanFrameResult`, `CodeFormat`, `CodeContentType`, `DecodeProfile`, `VisibleBarcode` | Decoder output and options (replaced `mobile_scanner` types) |
-| `SafetyCheckResult` | Result of one link safety check |
+| `SafetyCheckResult`, `SafetySeverity` | Result of one link safety check, and how serious a finding is (sets its score penalty) |
+| `SafetyLevel` | Safe / caution / danger band for a score (80 and 60 are the limits) |
 | `ParsedPayload` | Parsed smart payload (Wi-Fi, contact, UPI, …) |
 | `StegoQrData`, `EncryptedPayloadData` | StegoQR / encrypted payload content |
 | `DomSandboxResult` | Sandboxed page preview result |
@@ -388,7 +393,7 @@ All models are immutable (`const` constructors, `copyWith`).
 | `in.sreerajp.qr_studio/clipboard` | Read a clipboard image |
 | `in.sreerajp.qr_studio/ambient_light` | Light sensor for low-light hints |
 | `in.sreerajp.qr_studio/wifi` | Add a scanned Wi-Fi network |
-| `in.sreerajp.qr_studio/window` | `setSecure` — `FLAG_SECURE` for sensitive screens |
+| `in.sreerajp.qr_studio/window` | `setSecure` — `FLAG_SECURE` for sensitive screens; `setKeepScreenOn` — `FLAG_KEEP_SCREEN_ON` while AirQR sends or receives (`KeepScreenOnService`) |
 | dart:ffi `libsreeraj_barcode.so` | Own barcode decoder (§14a) |
 | Plugins | `camera`, `local_auth`, `geolocator`, `image_picker`, `file_picker`, `pdfx`, `receive_sharing_intent`, `share_plus`, `url_launcher`, `permission_handler`, `dynamic_color`, `package_info_plus` |
 
@@ -397,6 +402,10 @@ special-use foreground service), `ScanBubbleTileService` (Quick Settings toggle)
 `ScanBubbleShortcutActivity` (app shortcut and tile starter), `ScanBubbleBootReceiver`
 (optional restart), `ScanBubblePrefs` (native on/off flags and position), `GhostScanActivity`,
 `GhostScanCaptureService`, `GhostScanTileService`.
+
+`MainActivity` uses `launchMode="singleTask"`, so there is only one copy of the app (one
+Flutter engine) on the device. A share, GhostScan result or any other start from another app
+brings the existing task to the front and arrives in `onNewIntent`, never as a second copy.
 
 ## 14a. Barcode Decoding Engine
 
@@ -511,6 +520,7 @@ integration_test/
 
 ### Critical test areas
 - Link checks, homograph detection, rate limiting, `ScanProvider` state transitions.
+- Severity-based safety score and the band limits (known safe sites, `wa.me`, a phishing link).
 - History encryption (tamper, wrong key, legacy upgrade, key errors) and the v1 → v2 database
   upgrade.
 - "Delete all data" (every store, partial failure, restart).

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:sreerajp_qr_studio/models/code_format.dart';
 import 'package:sreerajp_qr_studio/providers/scan_provider.dart';
 import 'package:sreerajp_qr_studio/models/code_content_type.dart';
 import 'package:sreerajp_qr_studio/models/scan_record.dart';
@@ -220,6 +221,22 @@ void main() {
         final record = provider.createScanRecord();
         expect(record!.metadata?.containsKey('source'), isFalse);
         expect(record.isFromScreen, isFalse);
+      });
+    });
+
+    group('createScanRecord format', () {
+      test('stores the barcode format, not the content type', () {
+        provider.setScanResult(
+          'https://wa.me/919876543210',
+          CodeContentType.url,
+          codeFormat: CodeFormat.qrCode,
+        );
+        expect(provider.createScanRecord()!.barcodeFormat, 'qrCode');
+      });
+
+      test('stores unknown when the source gave no format', () {
+        provider.setScanResult('Hello', CodeContentType.text);
+        expect(provider.createScanRecord()!.barcodeFormat, 'unknown');
       });
     });
   });

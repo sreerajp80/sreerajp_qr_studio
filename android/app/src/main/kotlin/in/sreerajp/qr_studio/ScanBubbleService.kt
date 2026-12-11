@@ -46,6 +46,7 @@ class ScanBubbleService : Service() {
         const val ACTION_START = "in.sreerajp.qr_studio.SCAN_BUBBLE_START"
         const val ACTION_STOP = "in.sreerajp.qr_studio.SCAN_BUBBLE_STOP"
         const val ACTION_SHOW = "in.sreerajp.qr_studio.SCAN_BUBBLE_SHOW"
+        const val ACTION_HIDE = "in.sreerajp.qr_studio.SCAN_BUBBLE_HIDE"
 
         private const val NOTIFICATION_ID = 4402
         private const val CHANNEL_ID = "scan_bubble_channel"
@@ -62,12 +63,21 @@ class ScanBubbleService : Service() {
         fun canDrawOverlays(context: Context): Boolean =
             Build.VERSION.SDK_INT < Build.VERSION_CODES.M || Settings.canDrawOverlays(context)
 
-        /** Intent that opens the system "Display over other apps" page for this app. */
-        fun overlayPermissionIntent(context: Context): Intent =
+        /**
+         * Intent that opens the system "Display over other apps" page for this app.
+         *
+         * Pass [newTask] = false when starting it from an activity that stays
+         * open: the page then opens in the app's own task, so Back returns to
+         * the app. With NEW_TASK it joins the Settings app's task, and Back
+         * goes wherever Settings was before.
+         */
+        fun overlayPermissionIntent(context: Context, newTask: Boolean = true): Intent =
             Intent(
                 Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
                 Uri.parse("package:${context.packageName}")
-            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            ).apply {
+                if (newTask) addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
 
         /** Starts the bubble. Returns false if the overlay permission is missing. */
         fun start(context: Context): Boolean {
@@ -93,6 +103,23 @@ class ScanBubbleService : Service() {
                     // Fallback: stopping the service directly also removes the bubble.
                     context.stopService(Intent(context, ScanBubbleService::class.java))
                 }
+            }
+        }
+
+        /**
+         * Asks a running bubble to hide while a screen capture runs, so it is
+         * not in the picture (it could cover part of a code). Used for every
+         * capture source: tile, in-app button and the bubble itself. The
+         * bubble comes back through [showAgain], or after a fallback timer.
+         */
+        fun hideForCapture(context: Context) {
+            if (!isRunning) return
+            try {
+                context.startService(
+                    Intent(context, ScanBubbleService::class.java).setAction(ACTION_HIDE)
+                )
+            } catch (_: Exception) {
+                // Service could not be reached; the capture goes ahead anyway.
             }
         }
 
@@ -132,6 +159,10 @@ class ScanBubbleService : Service() {
             ACTION_SHOW -> {
                 handler.removeCallbacks(showRunnable)
                 setBubbleVisible(true)
+                return START_NOT_STICKY
+            }
+            ACTION_HIDE -> {
+                hideWithFallback()
                 return START_NOT_STICKY
             }
         }
@@ -350,11 +381,15 @@ class ScanBubbleService : Service() {
         bubbleView?.visibility = if (visible) View.VISIBLE else View.GONE
     }
 
-    private fun onBubbleTapped() {
+    /** Hides the bubble; a safety net shows it again even if no callback arrives. */
+    private fun hideWithFallback() {
         setBubbleVisible(false)
-        // Safety net: show the bubble again even if no callback arrives.
         handler.removeCallbacks(showRunnable)
         handler.postDelayed(showRunnable, CAPTURE_FALLBACK_MS)
+    }
+
+    private fun onBubbleTapped() {
+        hideWithFallback()
         // Give the window manager a moment to remove the bubble from the screen.
         handler.postDelayed({
             try {

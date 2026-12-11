@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:provider/provider.dart';
@@ -186,6 +187,104 @@ void main() {
         findsOneWidget,
       );
     });
+
+    testWidgets('Right passphrase after a wrong one removes the red error', (
+      tester,
+    ) async {
+      final provider = await pumpStego(tester);
+      await tester.runAsync(
+        () async => provider.unlockStegoWithPassphrase('wrong passphrase'),
+      );
+      await tester.pump();
+      expect(find.byIcon(Icons.error_outline), findsOneWidget);
+
+      await tester.runAsync(
+        () async => provider.unlockStegoWithPassphrase(passphrase),
+      );
+      await tester.pump();
+      expect(find.byIcon(Icons.lock_open), findsOneWidget);
+      expect(find.byIcon(Icons.error_outline), findsNothing);
+    });
+
+    testWidgets('Empty passphrase keeps the dialog open with a message', (
+      tester,
+    ) async {
+      await pumpStego(tester);
+      await tester.tap(find.widgetWithIcon(OutlinedButton, Icons.key));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.text('Unlock'));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(AlertDialog), findsOneWidget);
+      expect(find.text('Passphrase cannot be empty'), findsOneWidget);
+
+      // Typing removes the message again.
+      await tester.enterText(find.byType(TextField), 'x');
+      await tester.pump();
+      expect(find.text('Passphrase cannot be empty'), findsNothing);
+    });
+  });
+
+  group('ResultScreen narrow screen (720 px wide)', () {
+    Future<void> pumpNarrowStego(WidgetTester tester, Locale locale) async {
+      // 720 x 1600 px at 2.0 = 360 x 800 dp, a common small phone.
+      tester.view.physicalSize = const Size(720, 1600);
+      tester.view.devicePixelRatio = 2.0;
+      addTearDown(tester.view.reset);
+
+      final payload = StegoQrService().createStegoPayload(
+        secretPayload: 'hidden text',
+        passphrase: 'pw',
+        decoyText: 'Plain decoy',
+      );
+      final provider = ScanProvider(
+        urlSafetyService: _FakeUrlSafetyService(),
+        domSandboxService: _FakeDomSandboxService(),
+      );
+      provider.setScanResult(payload, CodeContentType.text);
+
+      await tester.pumpWidget(
+        ChangeNotifierProvider.value(
+          value: provider,
+          child: MaterialApp(
+            locale: locale,
+            localizationsDelegates: const [
+              AppLocalizations.delegate,
+              FallbackMaterialLocalizationsDelegate(),
+              FallbackCupertinoLocalizationsDelegate(),
+              FallbackWidgetsLocalizationsDelegate(),
+              ...GlobalMaterialLocalizations.delegates,
+            ],
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: const ResultScreen(),
+          ),
+        ),
+      );
+      await tester.pump();
+    }
+
+    for (final code in ['en', 'ml', 'sa']) {
+      testWidgets('No button text is cut off in $code', (tester) async {
+        await pumpNarrowStego(tester, Locale(code));
+        expect(tester.takeException(), isNull);
+
+        // Buttons only: the test font draws every letter as a wide box, so
+        // a free-standing title looks far longer here than on a phone.
+        final buttonText = find.descendant(
+          of: find.byWidgetPredicate((w) => w is ButtonStyleButton),
+          matching: find.byType(RichText),
+        );
+        final cutOff = <String>[];
+        for (final element in buttonText.evaluate()) {
+          final paragraph = element.renderObject! as RenderParagraph;
+          if (paragraph.didExceedMaxLines) {
+            cutOff.add(paragraph.text.toPlainText());
+          }
+        }
+        expect(cutOff, isEmpty);
+      });
+    }
   });
 
   group('ResultScreen compact layout', () {
@@ -194,7 +293,7 @@ void main() {
     ) async {
       await pumpResult(tester);
 
-      for (final label in ['Open in Browser', 'Copy Text', 'Share Text']) {
+      for (final label in ['Open in Browser', 'Copy', 'Share']) {
         final finder = find.text(label);
         expect(finder, findsOneWidget, reason: label);
         expect(isOnScreen(tester, finder), isTrue, reason: label);
@@ -207,7 +306,10 @@ void main() {
     ) async {
       await pumpResult(tester);
 
-      expect(find.text('1 issue found'), findsOneWidget);
+      // The one finding is a low "possible short link" note (10 points), so
+      // the link is still safe: green, with the note counted.
+      expect(find.text('No serious issues (1 note)'), findsOneWidget);
+      expect(find.text('🛡️ 90% Safe'), findsOneWidget);
       // 3 checks ran (2 skipped are not counted), 2 of them passed.
       expect(find.textContaining('2 of 3 checks passed'), findsOneWidget);
     });
@@ -229,13 +331,16 @@ void main() {
       expect(find.text('Set up in Settings'), findsOneWidget);
     });
 
-    testWidgets('More sheet holds Decrypt and Scan another', (tester) async {
+    testWidgets('More sheet holds Scan another, but no Decrypt for a link', (
+      tester,
+    ) async {
       await pumpResult(tester);
 
       await tester.tap(find.byTooltip('More actions'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Decrypt Payload'), findsOneWidget);
+      // A plain link is not encrypted, so "Decrypt" is not offered.
+      expect(find.text('Decrypt Payload'), findsNothing);
       expect(find.text('Scan Another Code'), findsOneWidget);
     });
 
@@ -249,6 +354,23 @@ void main() {
         find.text('This link has 1 issue. Open it anyway?'),
         findsOneWidget,
       );
+    });
+
+    testWidgets('Copy and Share have a real size for TalkBack', (tester) async {
+      final handle = tester.ensureSemantics();
+      await pumpResult(tester);
+
+      for (final label in ['Copy', 'Share']) {
+        final node = tester.getSemantics(
+          find.ancestor(
+            of: find.text(label),
+            matching: find.byType(OutlinedButton),
+          ),
+        );
+        expect(node.rect.isEmpty, isFalse, reason: label);
+        expect(node.flagsCollection.isButton, isTrue, reason: label);
+      }
+      handle.dispose();
     });
 
     testWidgets('No failures shows the no-issues verdict', (tester) async {

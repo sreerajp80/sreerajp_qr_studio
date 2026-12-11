@@ -151,6 +151,11 @@ void main() {
       final failed = service.decrypt(detected, 'WRONG-CODE');
       expect(failed.isUnlocked, isFalse);
       expect(failed.error?.key, AppMessageKey.stegoWrongPassphrase);
+
+      // 7. The right code after a wrong one clears the old error.
+      final retried = service.decrypt(failed, sessionCode);
+      expect(retried.isUnlocked, isTrue);
+      expect(retried.error, isNull);
     });
   });
 
@@ -173,6 +178,10 @@ void main() {
       final wrongKeyResult = service.decrypt(detected, 'WrongPassword');
       expect(wrongKeyResult.isUnlocked, isFalse);
       expect(wrongKeyResult.isLegacyFormat, isFalse);
+
+      final retried = service.decrypt(wrongKeyResult, 'CorrectPassword!');
+      expect(retried.isUnlocked, isTrue);
+      expect(retried.error, isNull);
     });
   });
 
@@ -259,6 +268,10 @@ void main() {
       final result = service.decrypt(data, 'wrong passphrase');
       expect(result.isUnlocked, isFalse);
       expect(result.isLegacyFormat, isFalse);
+
+      final retried = service.decrypt(result, passphrase);
+      expect(retried.isUnlocked, isTrue);
+      expect(retried.error, isNull);
     });
   });
 
@@ -301,6 +314,39 @@ void main() {
         mode: 'gcm',
       );
       expect(failed, isNull);
+    });
+  });
+
+  group('EncryptedPayloadService.looksLikeCiphertext', () {
+    test('plain content is not ciphertext', () {
+      for (final text in [
+        'WIFI:T:WPA;S:HomeNet;P:secret123;;',
+        'https://wa.me/919876543210',
+        'Hello world, this is a note',
+        '8901234567890',
+        '123456789012345678901234567890',
+        'abcdefghijklmnopqrstuvwxyz',
+        'short',
+      ]) {
+        expect(
+          EncryptedPayloadService.looksLikeCiphertext(text),
+          isFalse,
+          reason: text,
+        );
+      }
+    });
+
+    test('a Base64 or hex block may be ciphertext', () {
+      for (final text in [
+        'U2FsdGVkX1+3k9Qm0aZ7vN2pL8xYcR4tE6wHf1gJ5bA=',
+        '9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08',
+      ]) {
+        expect(
+          EncryptedPayloadService.looksLikeCiphertext(text),
+          isTrue,
+          reason: text,
+        );
+      }
     });
   });
 }

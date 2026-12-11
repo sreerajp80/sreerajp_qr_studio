@@ -79,6 +79,9 @@ class EncryptedPayloadData {
     String? decryptedPayload,
     bool? isLegacyFormat,
     AppMessage? error,
+
+    /// Drops the old error, for example after a successful unlock.
+    bool clearError = false,
   }) {
     return EncryptedPayloadData(
       containerType: containerType ?? this.containerType,
@@ -96,7 +99,7 @@ class EncryptedPayloadData {
       isUnlocked: isUnlocked ?? this.isUnlocked,
       decryptedPayload: decryptedPayload ?? this.decryptedPayload,
       isLegacyFormat: isLegacyFormat ?? this.isLegacyFormat,
-      error: error ?? this.error,
+      error: clearError ? null : (error ?? this.error),
     );
   }
 }

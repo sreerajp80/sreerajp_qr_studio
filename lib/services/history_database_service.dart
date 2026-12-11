@@ -7,6 +7,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:sqflite/sqflite.dart';
 import 'package:sreerajp_qr_studio/core/logging/app_logger.dart';
 import 'package:sreerajp_qr_studio/models/app_exception.dart';
+import 'package:sreerajp_qr_studio/models/code_format.dart';
 import 'package:sreerajp_qr_studio/models/scan_record.dart';
 import 'package:sreerajp_qr_studio/services/history_database_schema.dart';
 import 'package:sreerajp_qr_studio/services/history_field_cipher.dart';
@@ -16,6 +17,15 @@ import 'package:sreerajp_qr_studio/services/history_field_cipher.dart';
 class HistoryDatabaseService {
   static const String _tableName = HistoryDatabaseSchema.tableName;
   static const String _storageKeyName = 'db_encryption_key_v1';
+
+  /// Fixed English texts that older versions stored on every AirQR row.
+  /// They are hidden when such a row is read (see `_fromEncryptedMap`).
+  static const String legacyAirQrNote =
+      'Received via AirQR Optical Air-Gap Stream Reader';
+  static const String legacyAirQrLocation = 'Air-Gap Transfer';
+
+  /// Fixed English note that older versions stored on every batch scan row.
+  static const String legacyBatchNote = 'Batch Scan';
 
   /// Columns whose values are encrypted.
   static const List<String> encryptedColumns = [
@@ -240,6 +250,13 @@ class HistoryDatabaseService {
       }
     }
 
+    final isAirQr = parsedMetadata?['isAirQr'] == true;
+    final isBatch = parsedMetadata?['isBatch'] == true;
+    final locationTag = locationCipher != null
+        ? _decryptString(locationCipher)
+        : null;
+    final notes = notesCipher != null ? _decryptString(notesCipher) : null;
+
     return ScanRecord(
       id: map['id'] as String,
       timestamp: DateTime.fromMillisecondsSinceEpoch(map['timestamp'] as int),
@@ -249,11 +266,18 @@ class HistoryDatabaseService {
       imageThumbnail: thumbnailCipher != null
           ? _decryptString(thumbnailCipher)
           : null,
-      locationTag: locationCipher != null
-          ? _decryptString(locationCipher)
-          : null,
+      // Older AirQR rows were saved with a fixed English note and a fake
+      // location. Hide exactly those, so no English text or location pin
+      // shows; anything the user typed stays.
+      locationTag: isAirQr && locationTag == legacyAirQrLocation
+          ? null
+          : locationTag,
       safetyScore: (map['safetyScore'] as num?)?.toInt() ?? 100,
-      notes: notesCipher != null ? _decryptString(notesCipher) : null,
+      notes:
+          (isAirQr && notes == legacyAirQrNote) ||
+              (isBatch && notes == legacyBatchNote)
+          ? null
+          : notes,
       isFavorite: (map['isFavorite'] == 1 || map['isFavorite'] == true),
       metadata: parsedMetadata,
     );
@@ -283,7 +307,11 @@ class HistoryDatabaseService {
     String? whereClause;
     final List<dynamic> whereArgs = [];
 
-    if (category != null &&
+    if (category != null && category.toLowerCase() == 'url') {
+      // App links (wa.me, maps, store links) are web links too; the parser
+      // only gives them their own type for the smart action card.
+      whereClause = "LOWER(category) IN ('url', 'applink')";
+    } else if (category != null &&
         category.toLowerCase() != 'all' &&
         category.toLowerCase() != 'favorites') {
       whereClause = 'LOWER(category) = ?';
@@ -323,8 +351,10 @@ class HistoryDatabaseService {
     if (searchQuery != null && searchQuery.trim().isNotEmpty) {
       final query = searchQuery.trim().toLowerCase();
       return records.where((r) {
+        final symbology = CodeFormat.tryParse(r.barcodeFormat)?.symbologyName;
         return r.rawContent.toLowerCase().contains(query) ||
             r.barcodeFormat.toLowerCase().contains(query) ||
+            (symbology != null && symbology.toLowerCase().contains(query)) ||
             r.category.toLowerCase().contains(query) ||
             (r.notes != null && r.notes!.toLowerCase().contains(query)) ||
             (r.locationTag != null &&

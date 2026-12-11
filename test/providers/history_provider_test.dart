@@ -1,10 +1,13 @@
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'package:sreerajp_qr_studio/models/code_content_type.dart';
+import 'package:sreerajp_qr_studio/models/code_format.dart';
 import 'package:sreerajp_qr_studio/models/scan_record.dart';
 import 'package:sreerajp_qr_studio/providers/history_provider.dart';
 import 'package:sreerajp_qr_studio/services/history_database_schema.dart';
 import 'package:sreerajp_qr_studio/services/history_database_service.dart';
+import 'package:sreerajp_qr_studio/services/media_scan_service.dart';
 
 import '../helpers/id_card_samples.dart';
 
@@ -88,6 +91,71 @@ void main() {
 
       expect(provider.totalCount, 1);
       expect(provider.records.first.rawContent, 'https://flutter.dev');
+    });
+
+    test('savePdfBarcodes saves each code once and reloads once', () async {
+      var loads = 0;
+      provider.addListener(() {
+        if (provider.isLoading) loads++;
+      });
+
+      final saved = await provider.savePdfBarcodes(const [
+        PdfPageBarcode(
+          pageNumber: 1,
+          rawValue: 'https://example.com/a',
+          format: CodeContentType.url,
+          codeFormat: CodeFormat.qrCode,
+        ),
+        PdfPageBarcode(
+          pageNumber: 2,
+          rawValue: kSampleUsIdCard,
+          format: CodeContentType.driverLicense,
+        ),
+        PdfPageBarcode(
+          pageNumber: 4,
+          rawValue: 'Plain text code',
+          format: CodeContentType.text,
+        ),
+      ], noteFor: (page) => 'page $page');
+
+      // The ID card is never saved.
+      expect(saved, 2);
+      expect(loads, 1);
+      expect(provider.totalCount, 2);
+      final byContent = {for (final r in provider.records) r.rawContent: r};
+      expect(byContent['https://example.com/a']!.notes, 'page 1');
+      expect(byContent['https://example.com/a']!.category, 'pdf_scan');
+      expect(byContent['https://example.com/a']!.barcodeFormat, 'qrCode');
+      expect(byContent['Plain text code']!.notes, 'page 4');
+      expect(provider.records.map((r) => r.id).toSet().length, 2);
+    });
+
+    test('search waits for typing to pause before it reloads', () async {
+      await provider.addScanRecord(
+        ScanRecord(
+          id: 's-1',
+          timestamp: DateTime.now(),
+          rawContent: 'https://flutter.dev',
+          barcodeFormat: 'qrCode',
+          category: 'url',
+        ),
+      );
+      var loads = 0;
+      provider.addListener(() {
+        if (provider.isLoading) loads++;
+      });
+
+      for (final q in ['n', 'no', 'nom', 'noma', 'nomatch']) {
+        provider.setSearchQuery(q);
+      }
+      expect(loads, 0, reason: 'no search while typing');
+      expect(provider.searchQuery, 'nomatch');
+
+      await Future<void>.delayed(
+        provider.searchDelay + const Duration(milliseconds: 200),
+      );
+      expect(loads, 1, reason: 'one search after the pause');
+      expect(provider.records, isEmpty);
     });
 
     test('addScanRecord never saves ID card scans', () async {

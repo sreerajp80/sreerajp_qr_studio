@@ -86,7 +86,7 @@ void main() {
       await tester.tap(find.byKey(const Key('onboarding_action_button')));
       await tester.pumpAndSettle();
 
-      expect(find.text('100% offline privacy'), findsOneWidget);
+      expect(find.text('Private by default'), findsOneWidget);
       expect(find.text('Start Scanning'), findsOneWidget);
 
       // Tap Start Scanning

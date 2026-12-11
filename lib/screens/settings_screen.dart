@@ -32,7 +32,7 @@ class SettingsScreen extends StatefulWidget {
 
 class _SettingsScreenState extends State<SettingsScreen> {
   bool _activeProbing = false;
-  bool _hasApiKey = false;
+  int _activeProviders = 0;
   bool _isLoading = true;
 
   @override
@@ -52,7 +52,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
         setState(() {
           _activeProbing =
               prefs.getBool(UrlSafetyService.activeProbingPrefKey) ?? false;
-          _hasApiKey = activeProviders > 0;
+          _activeProviders = activeProviders;
           _isLoading = false;
         });
       }
@@ -95,10 +95,6 @@ class _SettingsScreenState extends State<SettingsScreen> {
     final privacyStatus = _activeProbing
         ? l10n.descPrivacySummaryOn
         : l10n.descPrivacySummaryOff;
-
-    // Count how many providers are active for the subtitle.
-    // _hasApiKey is true if at least one provider is configured.
-    final activeCount = _hasApiKey ? '1+' : '0';
 
     return Scaffold(
       appBar: AppBar(title: Text(l10n.titleSettings)),
@@ -184,7 +180,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
                       icon: Icons.hub_outlined,
                       title: l10n.labelSettingsUrlSafetyProviders,
                       subtitle: l10n.descSettingsUrlSafetyProviders(
-                        _hasApiKey ? activeCount : '0',
+                        _activeProviders,
                       ),
                       onTap: () async {
                         await Navigator.push(
@@ -530,13 +526,13 @@ class _PrivacySettingsScreenState extends State<PrivacySettingsScreen> {
                                 ? Colors.orange[50]
                                 : Colors.blue[50]),
                       child: Padding(
-                        padding: const EdgeInsets.all(8),
+                        // Same layout as the other switch cards below (icon,
+                        // default padding), so all switches line up.
+                        padding: EdgeInsets.zero,
                         child: Column(
                           children: [
                             SwitchListTile(
-                              contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                              ),
+                              secondary: const Icon(Icons.travel_explore),
                               value: _activeProbing,
                               onChanged: _setActiveProbing,
                               title: Text(
@@ -1432,6 +1428,9 @@ class _UrlSafetyProvidersScreenState extends State<UrlSafetyProvidersScreen> {
                     TextField(
                       controller: keyCtrl,
                       obscureText: obscured,
+                      // Secret: the keyboard must not learn it, even when shown.
+                      enableSuggestions: false,
+                      autocorrect: false,
                       decoration: InputDecoration(
                         labelText: l10n.labelProviderApiKey,
                         border: const OutlineInputBorder(),

@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sreerajp_qr_studio/core/logging/app_logger.dart';
 import 'package:sreerajp_qr_studio/models/app_message.dart';
 import 'package:sreerajp_qr_studio/models/safety_check_result.dart';
+import 'package:sreerajp_qr_studio/models/safety_level.dart';
 import 'package:sreerajp_qr_studio/services/punycode.dart';
 
 class UrlSafetyService {
@@ -78,17 +79,27 @@ class UrlSafetyService {
     ]);
   }
 
-  /// Safety score from 0 (dangerous) to 100 (safe): the share of checks that
-  /// passed, out of the checks that really ran. Skipped checks and checks
-  /// that could not finish ([SafetyCheckResult.isInconclusive]) are left out,
-  /// so they neither water down a real failure nor make a safe link look
-  /// risky. Returns 100 when no check could run: unknown is not risky.
+  /// Safety score from 0 (dangerous) to 100 (safe): 100 minus the penalty
+  /// points of every real finding ([SafetyCheckResult.severity]), never
+  /// below 0. Skipped checks and checks that could not finish
+  /// ([SafetyCheckResult.isInconclusive]) take nothing off, so "we don't
+  /// know" never looks risky. A blocklist hit alone gives 0.
   static int safetyScoreOf(List<SafetyCheckResult> checks) {
-    final counted = checks.where((c) => !c.skipped && !c.isInconclusive);
-    if (counted.isEmpty) return 100;
-    final passed = counted.where((c) => c.passed).length;
-    return ((passed / counted.length) * 100).round();
+    var penalty = 0;
+    for (final check in checks) {
+      penalty += check.severity.penalty;
+    }
+    return (100 - penalty).clamp(0, 100);
   }
+
+  /// [SafetyLevel] of [checks], from [safetyScoreOf].
+  static SafetyLevel safetyLevelOf(List<SafetyCheckResult> checks) =>
+      SafetyLevel.fromScore(safetyScoreOf(checks));
+
+  /// True when [host] is [domain] itself or one of its sub-domains.
+  /// `microsoft.com` is not `t.co`; `sub.bit.ly` is `bit.ly`.
+  static bool isSameOrSubdomain(String host, String domain) =>
+      host == domain || host.endsWith('.$domain');
 
   /// The authority part of [url] as written (`user@host:port`), without
   /// percent-encoding. Empty when the text has no `://`.
@@ -116,6 +127,111 @@ class UrlSafetyService {
     }
     final colon = hostPort.indexOf(':');
     return colon < 0 ? hostPort : hostPort.substring(0, colon);
+  }
+
+  /// Brands that phishing links often copy. Names of 6 or more letters are
+  /// also matched with one letter added, missing or changed (`paypai`);
+  /// shorter ones only through look-alike swaps, to avoid real words.
+  static const List<String> _phishedBrands = [
+    'paypal',
+    'google',
+    'apple',
+    'microsoft',
+    'amazon',
+    'facebook',
+    'instagram',
+    'whatsapp',
+    'netflix',
+    'sbi',
+    'hdfc',
+    'icici',
+    'paytm',
+    'phonepe',
+  ];
+
+  /// Look-alike swaps: digits and letter pairs that read like a letter.
+  static const Map<String, String> _lookalikeSwaps = {
+    'rn': 'm',
+    'vv': 'w',
+    '0': 'o',
+    '3': 'e',
+    '4': 'a',
+    '5': 's',
+    '7': 't',
+    '8': 'b',
+  };
+
+  /// The brand that [host] imitates, or null. A host whose own site name is
+  /// the brand (`paypal.com`, `amazon.co.in`, `mail.google.com`) is the real
+  /// brand and returns null; so does a word that only contains a brand
+  /// without a swapped letter.
+  static String? brandLookalikeOf(String host) {
+    final labels = host
+        .toLowerCase()
+        .split('.')
+        .where((l) => l.isNotEmpty)
+        .toList();
+    if (labels.length < 2 || RegExp(r'^[\d.]+$').hasMatch(host)) return null;
+
+    // The site name: `example` in `a.example.com` and `example.co.in`.
+    final secondLast = labels[labels.length - 2];
+    final siteName =
+        labels.length >= 3 &&
+            labels.last.length == 2 &&
+            const {'co', 'com', 'org', 'net', 'gov', 'ac'}.contains(secondLast)
+        ? labels[labels.length - 3]
+        : secondLast;
+
+    final tokens = labels
+        .take(labels.length - 1)
+        .expand((l) => l.split(RegExp(r'[-_]')))
+        .where((t) => t.isNotEmpty);
+
+    for (final brand in _phishedBrands) {
+      if (siteName == brand) continue;
+      for (final token in tokens) {
+        if (token.contains(brand)) continue;
+        // `1` reads as `l` (paypa1) or `i` (1c1c1), so try both.
+        for (final one in const ['l', 'i']) {
+          var swapped = token.replaceAll('1', one);
+          _lookalikeSwaps.forEach((from, to) {
+            swapped = swapped.replaceAll(from, to);
+          });
+          final match = brand.length >= 5
+              ? swapped.contains(brand)
+              : swapped == brand;
+          if (match) return brand;
+        }
+        if (brand.length >= 6 && _isOneEditAway(token, brand)) return brand;
+      }
+    }
+    return null;
+  }
+
+  /// True when [a] and [b] differ by exactly one added, missing or changed
+  /// letter.
+  static bool _isOneEditAway(String a, String b) {
+    if (a == b || (a.length - b.length).abs() > 1) return false;
+    var i = 0;
+    var j = 0;
+    var edits = 0;
+    while (i < a.length && j < b.length) {
+      if (a[i] == b[j]) {
+        i++;
+        j++;
+        continue;
+      }
+      if (++edits > 1) return false;
+      if (a.length > b.length) {
+        i++;
+      } else if (a.length < b.length) {
+        j++;
+      } else {
+        i++;
+        j++;
+      }
+    }
+    return edits + (a.length - i) + (b.length - j) == 1;
   }
 
   /// Whether the user has opted into active online checks (default false).
@@ -342,7 +458,6 @@ class UrlSafetyService {
         AppMessageKey.patternIpAddress: RegExp(
           r'\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}',
         ),
-        AppMessageKey.patternLongNumbers: RegExp(r'[0-9]{8,}'),
         AppMessageKey.patternManyDashes: RegExp(r'[-_]{4,}'),
         AppMessageKey.patternPhishingKeywords: RegExp(
           r'(login|signin|verify|secure|update|confirm|account|suspend|locked).*[0-9]+',
@@ -358,6 +473,12 @@ class UrlSafetyService {
         }
       }
 
+      // Long numbers are only odd in the host name. In the path they are
+      // normal: phone numbers (wa.me/<number>), order numbers, video ids.
+      if (RegExp(r'[0-9]{8,}').hasMatch(domain)) {
+        detectedPatterns.add(AppMessageKey.patternLongNumbers.name);
+      }
+
       // `https://bank.com@evil.example` opens evil.example: the text before
       // `@` is only a user name, but it looks like the site.
       if (uri.userInfo.isNotEmpty || rawAuthorityOf(url).contains('@')) {
@@ -368,6 +489,11 @@ class UrlSafetyService {
       final isWeb = uri.scheme == 'http' || uri.scheme == 'https';
       if (isWeb && uri.hasPort && uri.port != 80 && uri.port != 443) {
         detectedPatterns.add(AppMessageKey.patternUnusualPort.name);
+      }
+
+      // `paypa1-secure-login.com`: a brand name with swapped letters.
+      if (brandLookalikeOf(domain) != null) {
+        detectedPatterns.add(AppMessageKey.patternBrandLookalike.name);
       }
 
       if (detectedPatterns.isEmpty) {
@@ -426,7 +552,7 @@ class UrlSafetyService {
       ];
 
       for (final shortener in knownShorteners) {
-        if (domain.contains(shortener)) {
+        if (isSameOrSubdomain(domain, shortener)) {
           return SafetyCheckResult(
             checkName: const AppMessage(AppMessageKey.checkNameShortener),
             passed: false,

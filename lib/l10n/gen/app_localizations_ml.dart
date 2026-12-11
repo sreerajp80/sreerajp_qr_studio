@@ -32,9 +32,21 @@ class AppLocalizationsMl extends AppLocalizations {
       'പാസ്‌വേഡ് പകർത്തി. ബന്ധിപ്പിക്കുന്നതിന് ഉപകരണത്തിലെ വൈ-ഫൈ ക്രമീകരണങ്ങൾ തുറക്കുക.';
 
   @override
-  String bodyWifiConnectSuccess(String ssid) {
-    return '$ssid ശൃംഖലയിലേക്ക് ബന്ധിപ്പിക്കാനുള്ള അഭ്യർത്ഥന നൽകി.';
+  String bodyWifiSaved(String ssid) {
+    return '$ssid സൂക്ഷിച്ചു. ശൃംഖല പരിധിയിൽ എത്തുമ്പോൾ ഫോൺ അതിലേക്ക് ബന്ധിപ്പിക്കും.';
   }
+
+  @override
+  String bodyWifiSuggested(String ssid) {
+    return '$ssid Android-ന് നിർദ്ദേശിച്ചു. ബന്ധിപ്പിക്കാൻ അറിയിപ്പിൽ നിന്ന് അനുവദിക്കുക.';
+  }
+
+  @override
+  String get bodyWifiCancelled => 'ശൃംഖല സൂക്ഷിച്ചില്ല.';
+
+  @override
+  String get errorWifiConnectFailed =>
+      'ഈ ശൃംഖല ചേർക്കാൻ കഴിഞ്ഞില്ല. വൈ-ഫൈ ക്രമീകരണങ്ങളിൽ നിന്ന് ബന്ധിപ്പിക്കുക.';
 
   @override
   String bodyGeoLatLng(String latitude, String longitude) {
@@ -115,6 +127,9 @@ class AppLocalizationsMl extends AppLocalizations {
   String actionPdfSaveAll(int count) {
     return 'എല്ലാം സൂക്ഷിക്കുക ($count)';
   }
+
+  @override
+  String get labelPdfAllSaved => 'എല്ലാം സൂക്ഷിച്ചു';
 
   @override
   String bodyPdfScanNote(int page) {
@@ -850,6 +865,12 @@ class AppLocalizationsMl extends AppLocalizations {
   String get actionResultShareText => 'ടെക്സ്റ്റ് പങ്കിടുക';
 
   @override
+  String get actionResultCopy => 'പകർത്തുക';
+
+  @override
+  String get actionResultShare => 'പങ്കിടുക';
+
+  @override
   String get actionResultShareDecoyText => 'പരസ്യ ഉള്ളടക്കം പങ്കിടുക';
 
   @override
@@ -927,7 +948,7 @@ class AppLocalizationsMl extends AppLocalizations {
 
   @override
   String get helpSafetyTrustSource =>
-      'ഉറവിടം വിശ്വസനീയമെങ്കിൽ മാത്രം ഈ ലിങ്ക് തുറക്കുക';
+      'ഉറവിടം വിശ്വസനീയമെങ്കിൽ മാത്രം ഈ ലിങ്ക് തുറക്കുക.';
 
   @override
   String get titleSafetyResults => 'സുരക്ഷാ വിശകലന ഫലങ്ങൾ:';
@@ -1524,8 +1545,15 @@ class AppLocalizationsMl extends AppLocalizations {
   String get labelSettingsUrlSafetyProviders => 'URL സുരക്ഷാ ദാതാക്കൾ';
 
   @override
-  String descSettingsUrlSafetyProviders(String count) {
-    return '$count ദാതാക്കൾ സജീവം';
+  String descSettingsUrlSafetyProviders(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ദാതാക്കൾ സജീവം',
+      one: '1 ദാതാവ് സജീവം',
+      zero: 'ദാതാക്കളൊന്നും സജീവമല്ല',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -1616,6 +1644,9 @@ class AppLocalizationsMl extends AppLocalizations {
   String get errorStegoPassphraseEmpty => 'രഹസ്യവാക്ക് ശൂന്യമാകരുത്';
 
   @override
+  String get errorAirQrCodeEmpty => 'സെഷൻ കോഡ് നൽകുക';
+
+  @override
   String get bodyStegoBiometricReason =>
       'സ്റ്റെഗോ ക്യുആർ രഹസ്യം കാണുന്നതിന് ആധികാരികത ഉറപ്പാക്കുക';
 
@@ -1627,19 +1658,16 @@ class AppLocalizationsMl extends AppLocalizations {
   String get errorMediaNoCodeInPdf => 'PDF രേഖയിൽ കോഡുകളൊന്നും കണ്ടെത്തിയില്ല.';
 
   @override
-  String errorMediaImagePickFailed(String error) {
-    return 'ചിത്രം സ്കാൻ ചെയ്യാൻ കഴിഞ്ഞില്ല: $error';
-  }
+  String get errorMediaImagePickFailed =>
+      'ഈ ചിത്രം തുറക്കാൻ കഴിഞ്ഞില്ല. മറ്റൊന്ന് തിരഞ്ഞെടുക്കുക.';
 
   @override
-  String errorMediaImageAnalyzeFailed(String error) {
-    return 'ചിത്രം പരിശോധിക്കുന്നതിൽ തടസ്സം: $error';
-  }
+  String get errorMediaImageAnalyzeFailed =>
+      'ഈ ചിത്രം വായിക്കാൻ കഴിഞ്ഞില്ല. ഇത് കേടായതാകാം.';
 
   @override
-  String errorMediaPdfPickFailed(String error) {
-    return 'PDF തുറക്കാൻ കഴിഞ്ഞില്ല: $error';
-  }
+  String get errorMediaPdfPickFailed =>
+      'ഈ PDF തുറക്കാൻ കഴിഞ്ഞില്ല. മറ്റൊരു ഫയൽ തിരഞ്ഞെടുക്കുക.';
 
   @override
   String errorMediaImageTooLarge(String maxMb) {
@@ -1657,9 +1685,13 @@ class AppLocalizationsMl extends AppLocalizations {
   }
 
   @override
-  String errorMediaPdfScanFailed(String error) {
-    return 'PDF രേഖ സ്കാൻ ചെയ്യാൻ കഴിഞ്ഞില്ല: $error';
+  String bodySharedOnlyFirstScanned(int count) {
+    return 'പങ്കിട്ട $count ഫയലുകളിൽ ആദ്യത്തേത് മാത്രമേ സ്കാൻ ചെയ്തുള്ളൂ.';
   }
+
+  @override
+  String get errorMediaPdfScanFailed =>
+      'ഈ PDF തുറക്കാൻ കഴിഞ്ഞില്ല. ഇത് കേടായതോ പാസ്‌വേഡ് കൊണ്ട് സംരക്ഷിച്ചതോ ആകാം.';
 
   @override
   String get errorStegoBiometricCanceled =>
@@ -1804,6 +1836,9 @@ class AppLocalizationsMl extends AppLocalizations {
 
   @override
   String get labelPatternUserInfo => '@ യഥാർഥ സൈറ്റ് മറയ്ക്കുന്നു';
+
+  @override
+  String get labelPatternBrandLookalike => 'വ്യാജ ബ്രാൻഡ് പേര്';
 
   @override
   String get labelPatternUnusualPort => 'അസാധാരണ പോർട്ട്';
@@ -2317,11 +2352,11 @@ class AppLocalizationsMl extends AppLocalizations {
   String get labelFeatureBiometricGuardChip3 => 'എൻക്രിപ്റ്റഡ് സംഭരണം';
 
   @override
-  String get titleFeatureOfflinePrivacy => '100% ഓഫ്‌ലൈൻ സ്വകാര്യത';
+  String get titleFeatureOfflinePrivacy => 'സ്വതവേ സ്വകാര്യം';
 
   @override
   String get descFeatureOfflinePrivacy =>
-      'ബാർകോഡുകൾ സ്കാൻ ചെയ്യുന്നതും ഡീകോഡ് ചെയ്യുന്നതും വിശകലനം ചെയ്യുന്നതും പൂർണ്ണമായും ഫോണിൽ തന്നെ. സ്വതവേ ഒരു ഡാറ്റയും പുറത്തേക്ക് അയയ്ക്കില്ല.';
+      'കോഡുകൾ സ്കാൻ ചെയ്യുന്നതും ഡീകോഡ് ചെയ്യുന്നതും വിശകലനം ചെയ്യുന്നതും ഫോണിൽ തന്നെ. ഓൺലൈൻ ലിങ്ക് പരിശോധനകൾ ഓണാക്കിയാൽ മാത്രം, ലിങ്ക് മാത്രം നിങ്ങൾ തിരഞ്ഞെടുത്ത സേവനങ്ങളിലേക്ക് അയയ്ക്കും.';
 
   @override
   String get labelFeatureOfflinePrivacyChip1 => 'ടെലിമെട്രി ഇല്ല';
@@ -2923,11 +2958,11 @@ class AppLocalizationsMl extends AppLocalizations {
   String get labelOnboardingSlide3Badge => 'ട്രാക്കിംഗ് ഇല്ല';
 
   @override
-  String get titleOnboardingSlide3 => '100% ഓഫ്‌ലൈൻ സ്വകാര്യത';
+  String get titleOnboardingSlide3 => 'സ്വതവേ സ്വകാര്യം';
 
   @override
   String get bodyOnboardingSlide3 =>
-      'നിങ്ങളുടെ സ്കാനുകളും വ്യക്തിഗത വിവരങ്ങളും ഫോൺ വിട്ടുപോകില്ല. അനലിറ്റിക്‌സ്, പരസ്യങ്ങൾ, ട്രാക്കറുകൾ എന്നിവ പൂർണ്ണമായും ഒഴിവാക്കിയിരിക്കുന്നു.';
+      'സ്കാനുകളും ചരിത്രവും കീകളും നിങ്ങളുടെ ഫോണിൽ തന്നെ തുടരും. അനലിറ്റിക്‌സോ പരസ്യങ്ങളോ ട്രാക്കറുകളോ ഇല്ല. ഓൺലൈൻ ലിങ്ക് പരിശോധനകൾ നിങ്ങൾ ഓണാക്കുന്നതുവരെ ഓഫാണ്; ഓണാക്കിയാൽ ലിങ്ക് മാത്രം നിങ്ങൾ തിരഞ്ഞെടുത്ത സേവനങ്ങളിലേക്ക് അയയ്ക്കും.';
 
   @override
   String get bodyOnboardingSlide3Bullet1 =>
@@ -4765,4 +4800,29 @@ class AppLocalizationsMl extends AppLocalizations {
   String bodyHistoryRowMeta(String type, String time) {
     return '$type · $time';
   }
+
+  @override
+  String bodyVerdictMinorNotes(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'ഗുരുതര പ്രശ്നങ്ങളില്ല ($count കുറിപ്പുകൾ)',
+      one: 'ഗുരുതര പ്രശ്നങ്ങളില്ല (1 കുറിപ്പ്)',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get labelFormatAirQrStream => 'എയർ ക്യുആർ സ്ട്രീം';
+
+  @override
+  String get errorCodeForgeLowContrast =>
+      'നിറങ്ങൾ തമ്മിൽ വ്യത്യാസം കുറവാണ്. സ്കാനറുകൾക്ക് ഈ കോഡ് വായിക്കാൻ കഴിഞ്ഞേക്കില്ല.';
+
+  @override
+  String get errorCodeForgeInvertedColors =>
+      'ഇരുണ്ട പശ്ചാത്തലത്തിൽ ഇളം നിറമുള്ള കോഡ്. പല സ്കാനറുകൾക്കും ഇത് വായിക്കാൻ കഴിയില്ല.';
+
+  @override
+  String get titleCodeForgeSafetyIssues => 'ലിങ്ക് പ്രശ്നങ്ങൾ';
 }

@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
 import 'package:sreerajp_qr_studio/core/logging/app_logger.dart';
 import 'package:sreerajp_qr_studio/models/history_report_labels.dart';
 import 'package:sreerajp_qr_studio/models/scan_record.dart';
 import 'package:sreerajp_qr_studio/services/history_database_service.dart';
 import 'package:sreerajp_qr_studio/services/history_export_service.dart';
+import 'package:sreerajp_qr_studio/services/media_scan_service.dart';
 import 'package:sreerajp_qr_studio/services/payload_parser_service.dart';
 
 enum ExportFormat { csv, json, txt, pdf }
@@ -20,11 +23,23 @@ class HistoryProvider extends ChangeNotifier {
   bool _isLoading = false;
   bool _hasLoadError = false;
 
+  /// How long typing must pause before the search runs. Each search reads
+  /// and decrypts the whole history, so it should not run on every key.
+  final Duration searchDelay;
+  Timer? _searchTimer;
+
   HistoryProvider({
     HistoryDatabaseService? dbService,
     HistoryExportService? exportService,
+    this.searchDelay = const Duration(milliseconds: 300),
   }) : _dbService = dbService ?? HistoryDatabaseService(),
        _exportService = exportService ?? HistoryExportService();
+
+  @override
+  void dispose() {
+    _searchTimer?.cancel();
+    super.dispose();
+  }
 
   List<ScanRecord> get records => List.unmodifiable(_records);
   String get selectedCategory => _selectedCategory;
@@ -77,14 +92,22 @@ class HistoryProvider extends ChangeNotifier {
   void setCategory(String category) {
     if (_selectedCategory == category) return;
     _selectedCategory = category;
+    _searchTimer?.cancel();
     loadRecords();
   }
 
-  /// Updates current full-text search query.
+  /// Updates the full-text search query. The list reloads [searchDelay]
+  /// after the last change, so fast typing runs one search, not one per key.
+  /// Clearing the query reloads at once.
   void setSearchQuery(String query) {
     if (_searchQuery == query) return;
     _searchQuery = query;
-    loadRecords();
+    _searchTimer?.cancel();
+    if (query.isEmpty || searchDelay == Duration.zero) {
+      loadRecords();
+      return;
+    }
+    _searchTimer = Timer(searchDelay, loadRecords);
   }
 
   /// Toggles favorites-only filter mode.
@@ -108,6 +131,44 @@ class HistoryProvider extends ChangeNotifier {
     } catch (e, st) {
       AppLogger.error('Error inserting scan record', error: e, stackTrace: st);
     }
+  }
+
+  /// Saves codes found in a PDF to history and returns how many were saved.
+  ///
+  /// [noteFor] gives the note for a page number; it comes from the screen, so
+  /// this provider holds no user-visible text. ID card data is never saved
+  /// (same rule as [addScanRecord]). History is reloaded once at the end.
+  Future<int> savePdfBarcodes(
+    List<PdfPageBarcode> barcodes, {
+    required String Function(int page) noteFor,
+  }) async {
+    final now = DateTime.now();
+    var saved = 0;
+    for (var i = 0; i < barcodes.length; i++) {
+      final barcode = barcodes[i];
+      if (PayloadParserService.isIdCardData(barcode.rawValue)) continue;
+      try {
+        await _dbService.insertRecord(
+          ScanRecord(
+            id: '${now.millisecondsSinceEpoch}_$i',
+            timestamp: now,
+            rawContent: barcode.rawValue,
+            barcodeFormat: barcode.codeFormat.name,
+            category: 'pdf_scan',
+            notes: noteFor(barcode.pageNumber),
+          ),
+        );
+        saved++;
+      } catch (e, st) {
+        AppLogger.error(
+          'Error inserting PDF scan record',
+          error: e,
+          stackTrace: st,
+        );
+      }
+    }
+    if (saved > 0) await loadRecords();
+    return saved;
   }
 
   /// Toggles star/favorite status for a scan record.

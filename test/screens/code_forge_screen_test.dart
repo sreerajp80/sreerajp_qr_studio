@@ -217,13 +217,14 @@ void main() {
       await pumpScreen(tester, locale: locale, size: const Size(360, 800));
 
       // The Wrap widgets that hold choice chips, each counted once:
-      // eye shape, eye ball shape, error correction, center badge.
+      // eye shape, eye ball shape, pattern shape, colour theme, error
+      // correction, center badge. All wrap, so no chip is hidden off screen.
       final wrapElements = find
           .ancestor(of: find.byType(ChoiceChip), matching: find.byType(Wrap))
           .evaluate()
           .toSet()
           .toList();
-      expect(wrapElements, hasLength(4));
+      expect(wrapElements, hasLength(6));
 
       var tapped = 0;
       for (final wrap in wrapElements) {
@@ -241,7 +242,7 @@ void main() {
           tapped++;
         }
       }
-      expect(tapped, 15);
+      expect(tapped, 25);
       expect(tester.takeException(), isNull);
     });
   }

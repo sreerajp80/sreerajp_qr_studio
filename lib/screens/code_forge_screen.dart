@@ -7,6 +7,8 @@ import 'package:sreerajp_qr_studio/l10n/gen/app_localizations.dart';
 import 'package:sreerajp_qr_studio/models/code_forge_config.dart';
 import 'package:sreerajp_qr_studio/models/location_result.dart';
 import 'package:sreerajp_qr_studio/providers/code_forge_provider.dart';
+import 'package:sreerajp_qr_studio/screens/widgets/safety_check_tile.dart';
+import 'package:sreerajp_qr_studio/widgets/safety_level_style.dart';
 import 'package:sreerajp_qr_studio/services/code_forge_service.dart';
 import 'package:sreerajp_qr_studio/widgets/code_forge_barcode_widget.dart';
 import 'package:sreerajp_qr_studio/widgets/code_forge_qr_painter.dart';
@@ -386,6 +388,43 @@ class _CodeForgeScreenState extends State<CodeForgeScreen> {
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
+
+            // Colours that scanners may not read (export is still allowed).
+            if (provider.colorWarning != null)
+              Container(
+                margin: const EdgeInsets.only(top: 8),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.amber.withValues(alpha: 0.15),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(
+                      Icons.contrast,
+                      size: 16,
+                      color: Colors.amber.shade900,
+                    ),
+                    const SizedBox(width: 8),
+                    Flexible(
+                      child: Text(
+                        appMessageText(l10n, provider.colorWarning!),
+                        style: TextStyle(
+                          color: theme.brightness == Brightness.dark
+                              ? Colors.amber.shade200
+                              : Colors.amber.shade900,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
           ],
         ),
       ),
@@ -452,7 +491,10 @@ class _CodeForgeScreenState extends State<CodeForgeScreen> {
       icon = Icons.verified;
       message = l10n.bodyCodeForgeSafeVerified;
     } else if (hasProblems) {
-      accent = Colors.orange.shade800;
+      // Same colour rule as the result screen (amber or red by score).
+      accent = SafetyLevelStyle.ofScore(provider.safetyScore ?? 0)
+          .tone
+          .shade800;
       icon = Icons.warning_amber_rounded;
       message = l10n.bodyCodeForgeSafetyProblems(provider.safetyIssueCount);
     } else {
@@ -461,8 +503,80 @@ class _CodeForgeScreenState extends State<CodeForgeScreen> {
       message = l10n.bodyCodeForgeSafetyPrompt;
     }
 
+    final canShowFindings = hasProblems && provider.safetyFindings.isNotEmpty;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 16),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          // With problems found, a tap lists them.
+          onTap: canShowFindings
+              ? () => _showSafetyFindings(context, provider)
+              : null,
+          child: _buildSafetyBannerBody(
+            context,
+            provider,
+            isSafe: isSafe,
+            hasProblems: hasProblems,
+            accent: accent,
+            icon: icon,
+            message: message,
+            tappable: canShowFindings,
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Lists the findings of the last link check, most serious first.
+  void _showSafetyFindings(BuildContext context, CodeForgeProvider provider) {
+    final l10n = AppLocalizations.of(context);
+    final findings = [...provider.safetyFindings]
+      ..sort((a, b) => b.severity.index.compareTo(a.severity.index));
+    showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (sheetContext) => SafeArea(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(sheetContext).height * 0.7,
+          ),
+          child: ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+            children: [
+              Text(
+                l10n.titleCodeForgeSafetyIssues,
+                style: Theme.of(sheetContext).textTheme.titleMedium,
+              ),
+              if (provider.safetyScore != null) ...[
+                const SizedBox(height: 4),
+                Text(l10n.labelHistorySafetyBadge(provider.safetyScore!)),
+              ],
+              const SizedBox(height: 12),
+              ...findings.map((check) => SafetyCheckTile(check: check)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSafetyBannerBody(
+    BuildContext context,
+    CodeForgeProvider provider, {
+    required bool isSafe,
+    required bool hasProblems,
+    required Color accent,
+    required IconData icon,
+    required String message,
+    required bool tappable,
+  }) {
+    final colorScheme = Theme.of(context).colorScheme;
+    final l10n = AppLocalizations.of(context);
     return Container(
-      margin: const EdgeInsets.only(bottom: 16),
       padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
         color: isSafe || hasProblems
@@ -487,6 +601,8 @@ class _CodeForgeScreenState extends State<CodeForgeScreen> {
               ),
             ),
           ),
+          // Shows that a tap opens the list of problems.
+          if (tappable) Icon(Icons.chevron_right, color: accent),
           if (provider.isCheckingSafety)
             const SizedBox(
               width: 20,
@@ -719,6 +835,9 @@ class _CodeForgeScreenState extends State<CodeForgeScreen> {
             TextField(
               controller: _wifiPassController,
               obscureText: _obscureWifiPassword,
+              // Secret: the keyboard must not learn it, even when shown.
+              enableSuggestions: false,
+              autocorrect: false,
               decoration: InputDecoration(
                 labelText: l10n.labelCodeForgeWifiPassword,
                 border: OutlineInputBorder(
@@ -1056,6 +1175,9 @@ class _CodeForgeScreenState extends State<CodeForgeScreen> {
           style: const TextStyle(fontWeight: FontWeight.bold),
         ),
         childrenPadding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        // Rows start at the left edge (the default centres them).
+        expandedCrossAxisAlignment: CrossAxisAlignment.start,
+        expandedAlignment: AlignmentDirectional.centerStart,
         children: [
           // A. Eye Outer Design
           _buildSectionHeader(l10n.titleCodeForgeEyeShape),
@@ -1124,45 +1246,38 @@ class _CodeForgeScreenState extends State<CodeForgeScreen> {
           // C. Data Pattern Shapes
           _buildSectionHeader(l10n.titleCodeForgePatternShape),
           const SizedBox(height: 6),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                _buildChoiceChip(
-                  label: l10n.labelCodeForgeShapeSquare,
-                  selected: config.patternShape == QrPatternShape.square,
-                  onSelect: () =>
-                      provider.setPatternShape(QrPatternShape.square),
-                ),
-                const SizedBox(width: 6),
-                _buildChoiceChip(
-                  label: l10n.labelCodeForgeShapeDots,
-                  selected: config.patternShape == QrPatternShape.dots,
-                  onSelect: () => provider.setPatternShape(QrPatternShape.dots),
-                ),
-                const SizedBox(width: 6),
-                _buildChoiceChip(
-                  label: l10n.labelCodeForgeShapeRounded,
-                  selected: config.patternShape == QrPatternShape.rounded,
-                  onSelect: () =>
-                      provider.setPatternShape(QrPatternShape.rounded),
-                ),
-                const SizedBox(width: 6),
-                _buildChoiceChip(
-                  label: l10n.labelCodeForgeShapeClassy,
-                  selected: config.patternShape == QrPatternShape.classy,
-                  onSelect: () =>
-                      provider.setPatternShape(QrPatternShape.classy),
-                ),
-                const SizedBox(width: 6),
-                _buildChoiceChip(
-                  label: l10n.labelCodeForgeShapeDiamond,
-                  selected: config.patternShape == QrPatternShape.diamond,
-                  onSelect: () =>
-                      provider.setPatternShape(QrPatternShape.diamond),
-                ),
-              ],
-            ),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              _buildChoiceChip(
+                label: l10n.labelCodeForgeShapeSquare,
+                selected: config.patternShape == QrPatternShape.square,
+                onSelect: () => provider.setPatternShape(QrPatternShape.square),
+              ),
+              _buildChoiceChip(
+                label: l10n.labelCodeForgeShapeDots,
+                selected: config.patternShape == QrPatternShape.dots,
+                onSelect: () => provider.setPatternShape(QrPatternShape.dots),
+              ),
+              _buildChoiceChip(
+                label: l10n.labelCodeForgeShapeRounded,
+                selected: config.patternShape == QrPatternShape.rounded,
+                onSelect: () =>
+                    provider.setPatternShape(QrPatternShape.rounded),
+              ),
+              _buildChoiceChip(
+                label: l10n.labelCodeForgeShapeClassy,
+                selected: config.patternShape == QrPatternShape.classy,
+                onSelect: () => provider.setPatternShape(QrPatternShape.classy),
+              ),
+              _buildChoiceChip(
+                label: l10n.labelCodeForgeShapeDiamond,
+                selected: config.patternShape == QrPatternShape.diamond,
+                onSelect: () =>
+                    provider.setPatternShape(QrPatternShape.diamond),
+              ),
+            ],
           ),
           const SizedBox(height: 14),
 
@@ -1205,46 +1320,39 @@ class _CodeForgeScreenState extends State<CodeForgeScreen> {
           // F. Linear Gradient Themes
           _buildSectionHeader(l10n.titleCodeForgeColorStudio),
           const SizedBox(height: 6),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                _buildChoiceChip(
-                  label: l10n.labelCodeForgeGradientNone,
-                  selected: config.gradientTheme == QrGradientTheme.none,
-                  onSelect: () =>
-                      provider.setGradientTheme(QrGradientTheme.none),
-                ),
-                const SizedBox(width: 6),
-                _buildChoiceChip(
-                  label: l10n.labelCodeForgeGradientSunset,
-                  selected: config.gradientTheme == QrGradientTheme.sunset,
-                  onSelect: () =>
-                      provider.setGradientTheme(QrGradientTheme.sunset),
-                ),
-                const SizedBox(width: 6),
-                _buildChoiceChip(
-                  label: l10n.labelCodeForgeGradientOcean,
-                  selected: config.gradientTheme == QrGradientTheme.ocean,
-                  onSelect: () =>
-                      provider.setGradientTheme(QrGradientTheme.ocean),
-                ),
-                const SizedBox(width: 6),
-                _buildChoiceChip(
-                  label: l10n.labelCodeForgeGradientNeon,
-                  selected: config.gradientTheme == QrGradientTheme.neon,
-                  onSelect: () =>
-                      provider.setGradientTheme(QrGradientTheme.neon),
-                ),
-                const SizedBox(width: 6),
-                _buildChoiceChip(
-                  label: l10n.labelCodeForgeGradientGold,
-                  selected: config.gradientTheme == QrGradientTheme.royalGold,
-                  onSelect: () =>
-                      provider.setGradientTheme(QrGradientTheme.royalGold),
-                ),
-              ],
-            ),
+          Wrap(
+            spacing: 6,
+            runSpacing: 6,
+            children: [
+              _buildChoiceChip(
+                label: l10n.labelCodeForgeGradientNone,
+                selected: config.gradientTheme == QrGradientTheme.none,
+                onSelect: () => provider.setGradientTheme(QrGradientTheme.none),
+              ),
+              _buildChoiceChip(
+                label: l10n.labelCodeForgeGradientSunset,
+                selected: config.gradientTheme == QrGradientTheme.sunset,
+                onSelect: () =>
+                    provider.setGradientTheme(QrGradientTheme.sunset),
+              ),
+              _buildChoiceChip(
+                label: l10n.labelCodeForgeGradientOcean,
+                selected: config.gradientTheme == QrGradientTheme.ocean,
+                onSelect: () =>
+                    provider.setGradientTheme(QrGradientTheme.ocean),
+              ),
+              _buildChoiceChip(
+                label: l10n.labelCodeForgeGradientNeon,
+                selected: config.gradientTheme == QrGradientTheme.neon,
+                onSelect: () => provider.setGradientTheme(QrGradientTheme.neon),
+              ),
+              _buildChoiceChip(
+                label: l10n.labelCodeForgeGradientGold,
+                selected: config.gradientTheme == QrGradientTheme.royalGold,
+                onSelect: () =>
+                    provider.setGradientTheme(QrGradientTheme.royalGold),
+              ),
+            ],
           ),
           const SizedBox(height: 14),
 
@@ -1332,6 +1440,7 @@ class _CodeForgeScreenState extends State<CodeForgeScreen> {
     return ChoiceChip(
       label: Text(label, style: const TextStyle(fontSize: 12)),
       selected: selected,
+      visualDensity: VisualDensity.compact,
       onSelected: (_) => onSelect(),
     );
   }
@@ -1343,6 +1452,9 @@ class _CodeForgeScreenState extends State<CodeForgeScreen> {
   }) {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
+      // Room for the selected colour's glow, so it is not cut off.
+      padding: const EdgeInsets.all(6),
+      clipBehavior: Clip.none,
       child: Row(
         children: colors.map((colorVal) {
           final isSelected = selectedColor == colorVal;

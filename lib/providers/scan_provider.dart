@@ -6,6 +6,8 @@ import 'package:sreerajp_qr_studio/models/encrypted_payload_data.dart';
 import 'package:sreerajp_qr_studio/models/parsed_payload.dart';
 import 'package:sreerajp_qr_studio/models/app_message.dart';
 import 'package:sreerajp_qr_studio/models/safety_check_result.dart';
+import 'package:sreerajp_qr_studio/models/safety_level.dart';
+import 'package:sreerajp_qr_studio/models/code_format.dart';
 import 'package:sreerajp_qr_studio/models/scan_record.dart';
 import 'package:sreerajp_qr_studio/models/stego_qr_data.dart';
 import 'package:sreerajp_qr_studio/services/biometric_service.dart';
@@ -25,6 +27,7 @@ class ScanProvider extends ChangeNotifier {
   String? _scanResult;
   CodeContentType? _scanType;
   bool _isUrl = false;
+  CodeFormat? _codeFormat;
   bool _isSafeUrl = true;
   bool _isLoading = false;
   bool _activeProbingEnabled = false;
@@ -177,10 +180,12 @@ class ScanProvider extends ChangeNotifier {
     String result,
     CodeContentType type, {
     bool fromCamera = false,
+    CodeFormat? codeFormat,
   }) {
     _scanGeneration++;
     _scanResult = result;
     _scanType = type;
+    _codeFormat = codeFormat;
     _scannedWithCamera = fromCamera;
     _safetyChecks = [];
     _domSandboxResult = null;
@@ -241,6 +246,10 @@ class ScanProvider extends ChangeNotifier {
     return UrlSafetyService.safetyScoreOf(_safetyChecks);
   }
 
+  /// Colour band of [currentSafetyScore] ([SafetyLevel.fromScore]).
+  SafetyLevel get currentSafetyLevel =>
+      SafetyLevel.fromScore(currentSafetyScore);
+
   /// Runs the link safety checks for the current scan.
   ///
   /// Returns the safety score when the checks finish, `0` when they fail with
@@ -270,9 +279,9 @@ class ScanProvider extends ChangeNotifier {
 
       _safetyChecks = checks;
       _domSandboxResult = sandbox;
-      final failedChecks = checks.where((check) => !check.passed).length;
-      _isSafeUrl = failedChecks == 0 && sandbox.isSafe;
       score = currentSafetyScore;
+      _isSafeUrl =
+          SafetyLevel.fromScore(score) == SafetyLevel.safe && sandbox.isSafe;
     } catch (e, st) {
       if (generation != _scanGeneration) return null;
       _isSafeUrl = false;
@@ -386,7 +395,9 @@ class ScanProvider extends ChangeNotifier {
       id: '${DateTime.now().millisecondsSinceEpoch}',
       timestamp: DateTime.now(),
       rawContent: _scanResult!,
-      barcodeFormat: _scanType?.name ?? 'qrCode',
+      // The symbology (qrCode, ean13, ...), not the content type. Unknown
+      // when the source did not say (for example plain clipboard text).
+      barcodeFormat: (_codeFormat ?? CodeFormat.unknown).name,
       category: category,
       safetyScore: score,
       notes: notes,
@@ -404,6 +415,7 @@ class ScanProvider extends ChangeNotifier {
     _scanGeneration++;
     _scanResult = null;
     _scanType = null;
+    _codeFormat = null;
     _isUrl = false;
     _isSafeUrl = true;
     _isLoading = false;

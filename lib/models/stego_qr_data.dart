@@ -36,6 +36,9 @@ class StegoQrData {
     String? decryptedPayload,
     bool? isLegacyFormat,
     AppMessage? error,
+
+    /// Drops the old error, for example after a successful unlock.
+    bool clearError = false,
   }) {
     return StegoQrData(
       decoyText: decoyText ?? this.decoyText,
@@ -46,7 +49,7 @@ class StegoQrData {
       isUnlocked: isUnlocked ?? this.isUnlocked,
       decryptedPayload: decryptedPayload ?? this.decryptedPayload,
       isLegacyFormat: isLegacyFormat ?? this.isLegacyFormat,
-      error: error ?? this.error,
+      error: clearError ? null : (error ?? this.error),
     );
   }
 }

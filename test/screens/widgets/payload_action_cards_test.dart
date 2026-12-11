@@ -1,5 +1,7 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:sreerajp_qr_studio/l10n/gen/app_localizations.dart';
 import 'package:sreerajp_qr_studio/models/parsed_payload.dart';
 import 'package:sreerajp_qr_studio/screens/widgets/app_link_action_card.dart';
 import 'package:sreerajp_qr_studio/screens/widgets/calendar_action_card.dart';
@@ -102,4 +104,60 @@ void main() {
       );
     }
   }
+
+  group('WifiActionCard security badge', () {
+    for (final locale in appTestLocales) {
+      testWidgets('open network shows a translated badge in $locale', (
+        tester,
+      ) async {
+        final open = parser.parse('WIFI:T:nopass;S:Cafe;;');
+        await tester.pumpWidget(
+          buildTestApp(
+            locale: locale,
+            home: Scaffold(body: _cardFor(open)),
+          ),
+        );
+        expect(find.text('NOPASS'), findsNothing);
+        expect(
+          find.text(l10nFor(locale).labelCodeForgeWifiSecurityNone),
+          findsOneWidget,
+        );
+      });
+    }
+  });
+
+  group('WifiActionCard connect message', () {
+    const channel = MethodChannel('in.sreerajp.qr_studio/wifi');
+    final en = lookupAppLocalizations(const Locale('en'));
+    final wifi = parser.parse('WIFI:T:WPA;S:HomeNet;P:secret123;;');
+
+    Future<void> tapConnect(WidgetTester tester, String nativeStatus) async {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(channel, (_) async => nativeStatus);
+      addTearDown(
+        () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(channel, null),
+      );
+      await tester.pumpWidget(
+        buildTestApp(home: Scaffold(body: _cardFor(wifi))),
+      );
+      await tester.tap(find.text(en.actionWifiConnect));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('says the network was not saved when the user cancels', (
+      tester,
+    ) async {
+      await tapConnect(tester, 'cancelled');
+      expect(find.text(en.bodyWifiCancelled), findsOneWidget);
+      expect(find.text(en.bodyWifiSaved('HomeNet')), findsNothing);
+    });
+
+    testWidgets('says the network was saved when the user saves it', (
+      tester,
+    ) async {
+      await tapConnect(tester, 'saved');
+      expect(find.text(en.bodyWifiSaved('HomeNet')), findsOneWidget);
+    });
+  });
 }

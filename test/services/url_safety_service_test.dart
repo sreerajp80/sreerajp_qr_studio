@@ -5,6 +5,7 @@ import 'package:http/testing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sreerajp_qr_studio/models/app_message.dart';
 import 'package:sreerajp_qr_studio/models/safety_check_result.dart';
+import 'package:sreerajp_qr_studio/models/safety_level.dart';
 import 'package:sreerajp_qr_studio/services/url_safety_service.dart';
 
 void main() {
@@ -15,6 +16,19 @@ void main() {
 
     setUp(() {
       service = UrlSafetyService();
+    });
+
+    test('flags a brand name with swapped letters', () async {
+      final result = await service.checkSuspiciousPatterns(
+        'http://paypa1-secure-login.com/verify',
+      );
+      expect(result.passed, false);
+      expect(
+        result.message.args['patterns'],
+        contains(AppMessageKey.patternBrandLookalike.name),
+      );
+      // High (50) for the fake brand; the "no HTTPS" check adds 25 more.
+      expect(result.severity, SafetySeverity.high);
     });
 
     test('passes for a normal URL', () async {
@@ -820,7 +834,6 @@ void main() {
     );
 
     final pass = check(AppMessageKey.patternNone, passed: true);
-    final fail = check(AppMessageKey.patternDetected, passed: false);
     final unavailable = check(AppMessageKey.redirectUnavailable, passed: false);
     final rateLimited = check(
       AppMessageKey.virusTotalRateLimited,
@@ -850,31 +863,194 @@ void main() {
       );
     });
 
-    test('skipped and rate-limited checks do not water down a failure', () {
+    // A real finding: a "possible" short link (low, 10 points).
+    final lowNote = check(AppMessageKey.shortenerPossibleTld, passed: false);
+    // No HTTPS (medium, 25 points).
+    final noHttps = check(AppMessageKey.httpsNotUsed, passed: false);
+    // Lookalike letters (high, 50 points).
+    final lookalike = check(AppMessageKey.homographLookalikes, passed: false);
+    // On a blocklist (critical, 100 points).
+    final blocklisted = check(AppMessageKey.maliciousThreats, passed: false);
+
+    test('skipped and rate-limited checks take nothing off', () {
       expect(
         UrlSafetyService.safetyScoreOf([
-          fail,
+          noHttps,
           pass,
           pass,
           rateLimited,
           skipped,
           skipped,
-          skipped,
-          skipped,
-          skipped,
-          skipped,
         ]),
-        67,
+        75,
       );
     });
 
-    test('two failures out of three checks that ran is dangerous', () {
-      expect(UrlSafetyService.safetyScoreOf([fail, fail, pass, skipped]), 33);
+    test('each finding takes off its severity points', () {
+      expect(UrlSafetyService.safetyScoreOf([lowNote, pass]), 90);
+      expect(UrlSafetyService.safetyScoreOf([noHttps, pass]), 75);
+      expect(UrlSafetyService.safetyScoreOf([lookalike, pass]), 50);
+      expect(UrlSafetyService.safetyScoreOf([noHttps, lookalike]), 25);
+    });
+
+    test('a blocklist hit alone gives 0, and the score never goes below 0', () {
+      expect(UrlSafetyService.safetyScoreOf([blocklisted, pass, pass]), 0);
+      expect(
+        UrlSafetyService.safetyScoreOf([blocklisted, lookalike, noHttps]),
+        0,
+      );
+    });
+
+    test('a wrong API key is not a finding about the link', () {
+      final badKey = check(AppMessageKey.virusTotalInvalidKey, passed: false);
+      expect(badKey.severity, SafetySeverity.none);
+      expect(UrlSafetyService.safetyScoreOf([badKey, pass]), 100);
+    });
+
+    test('pattern severity is the worst pattern, raised for three or more', () {
+      SafetyCheckResult patterns(List<AppMessageKey> keys) => SafetyCheckResult(
+        checkName: const AppMessage(AppMessageKey.checkNamePattern),
+        passed: false,
+        message: AppMessage(
+          AppMessageKey.patternDetected,
+          args: {'patterns': keys.map((k) => k.name).join(',')},
+        ),
+      );
+      expect(
+        patterns([AppMessageKey.patternManyDashes]).severity,
+        SafetySeverity.low,
+      );
+      expect(
+        patterns([
+          AppMessageKey.patternManyDashes,
+          AppMessageKey.patternUnusualPort,
+        ]).severity,
+        SafetySeverity.medium,
+      );
+      expect(
+        patterns([
+          AppMessageKey.patternIpAddress,
+          AppMessageKey.patternUserInfo,
+          AppMessageKey.patternUnusualPort,
+        ]).severity,
+        SafetySeverity.critical,
+      );
     });
 
     test('nothing that ran gives 100', () {
       expect(UrlSafetyService.safetyScoreOf([unavailable, skipped]), 100);
       expect(UrlSafetyService.safetyScoreOf(const []), 100);
+    });
+  });
+
+  group('UrlSafetyService review fixes', () {
+    late UrlSafetyService service;
+    setUp(() => service = UrlSafetyService());
+
+    /// The checks that run offline without network access, as in private
+    /// mode.
+    Future<int> offlineScore(String url) async {
+      final checks = [
+        await service.checkSslCertificate(url),
+        await service.checkSuspiciousPatterns(url),
+        await service.checkUrlShorteners(url),
+        await service.checkHomographAttacks(url),
+      ];
+      return UrlSafetyService.safetyScoreOf(checks);
+    }
+
+    for (final host in [
+      'microsoft.com',
+      'www.microsoft.com',
+      'reddit.com',
+      'pinterest.com',
+      'github.com',
+    ]) {
+      test('$host is not a known shortener', () async {
+        final result = await service.checkUrlShorteners('https://$host/x');
+        expect(result.message.key, isNot(AppMessageKey.shortenerKnown));
+      });
+    }
+
+    test('a shortener and its sub-domains are still found', () async {
+      for (final url in ['https://t.co/abc', 'https://www.bit.ly/abc']) {
+        final result = await service.checkUrlShorteners(url);
+        expect(result.message.key, AppMessageKey.shortenerKnown, reason: url);
+      }
+    });
+
+    test('isSameOrSubdomain matches whole labels only', () {
+      expect(UrlSafetyService.isSameOrSubdomain('t.co', 't.co'), isTrue);
+      expect(UrlSafetyService.isSameOrSubdomain('a.t.co', 't.co'), isTrue);
+      expect(
+        UrlSafetyService.isSameOrSubdomain('microsoft.com', 't.co'),
+        isFalse,
+      );
+      expect(UrlSafetyService.isSameOrSubdomain('xt.co', 't.co'), isFalse);
+    });
+
+    test('a long number in the path is not a suspicious pattern', () async {
+      final result = await service.checkSuspiciousPatterns(
+        'https://wa.me/919876543210',
+      );
+      expect(result.passed, isTrue);
+    });
+
+    test('a WhatsApp link scores as safe', () async {
+      final score = await offlineScore('https://wa.me/919876543210');
+      expect(score, greaterThanOrEqualTo(SafetyLevel.safeFrom));
+      expect(SafetyLevel.fromScore(score), SafetyLevel.safe);
+    });
+
+    test('a clear phishing link scores as dangerous', () async {
+      final score = await offlineScore(
+        'http://paypal.com@192.168.10.5:8080/verify-account123',
+      );
+      expect(SafetyLevel.fromScore(score), SafetyLevel.danger);
+      expect(score, lessThan(20));
+    });
+
+    test('a normal https site keeps 100', () async {
+      expect(await offlineScore('https://www.microsoft.com/en-in'), 100);
+    });
+  });
+
+  group('UrlSafetyService.brandLookalikeOf', () {
+    test('catches look-alike brand names', () {
+      expect(
+        UrlSafetyService.brandLookalikeOf('paypa1-secure-login.com'),
+        'paypal',
+      );
+      expect(UrlSafetyService.brandLookalikeOf('paypai.com'), 'paypal');
+      expect(UrlSafetyService.brandLookalikeOf('g00gle.co'), 'google');
+      expect(
+        UrlSafetyService.brandLookalikeOf('rnicrosoft-support.net'),
+        'microsoft',
+      );
+      expect(UrlSafetyService.brandLookalikeOf('app1e-id.help'), 'apple');
+      expect(UrlSafetyService.brandLookalikeOf('1c1c1-kyc.in'), 'icici');
+      expect(UrlSafetyService.brandLookalikeOf('login.amaz0n.shop'), 'amazon');
+    });
+
+    test('leaves the real brands and ordinary sites alone', () {
+      for (final host in [
+        'paypal.com',
+        'www.paypal.com',
+        'www.google.com',
+        'mail.google.com',
+        'apple.com',
+        'amazon.co.in',
+        'onlinesbi.sbi',
+        'www.hdfcbank.com',
+        'example.com',
+        'apply.example.org',
+        'wa.me',
+        'modern-art.com',
+        'github.com',
+        '192.168.1.1',
+      ]) {
+        expect(UrlSafetyService.brandLookalikeOf(host), isNull, reason: host);
+      }
     });
   });
 }
